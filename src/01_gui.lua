@@ -30,7 +30,7 @@ end
 local function legendText()
   local items = {
     { "k", "Kneipe" }, { "l", "Laden" }, { "p", "Post" },
-    { "g", "Gilde" }, { "h", "Haus" }, { "a", "Hafen" },
+    { "g", "Gilde" }, { "h", "Haus" }, { "a", "Transporter" },
   }
   local parts = {}
   for _, it in ipairs(items) do
@@ -41,11 +41,14 @@ local function legendText()
       bg, it[1], it[2])
   end
   return "<center>" .. table.concat(parts, "&nbsp; ")
-         .. "&nbsp; Gross: Teleporter</center>"
+         .. "&nbsp; Gross: Sehertor</center>"
 end
 
 function G.build()
   if G.right and G.builtLayout == G.layout then
+    if G.legend then
+      G.legend:echo(legendText())
+    end
     G.right:show()
     G.hidden = false
     G.resize()
