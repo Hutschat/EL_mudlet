@@ -1,31 +1,43 @@
-# EL_mudlet
-Mudlet-Paket für Efferdland (früher AnderLand): GUI mit Lebens- und Magiepunkten, Mapper, Chat-Tabs und Karte des Anfängergebiets.
+# Efferdland – Mudlet-Paket
 
-## Inhalt
-- `src/*.lua`: Skripte des Pakets, in Namensreihenfolge geladen
-  - `00_init.lua`: Grundgerüst, Event-Handler, Reaktion auf `gui aus`
-  - `01_gui.lua`: rechte Spalte mit Balken (LP, MP, Gift) aus `Char.Vitals`
-  - `02_chat.lua`: Ebenen-Fenster mit Reitern aus `Comm.Channel.Text`
-  - `03_mapper.lua`: Karte aus `Room.Info`, Speedwalk
-  - `04_karte.lua`: Anfängergebiet Mittwelt (erzeugt von `tools/karte_mittwelt.py`)
-  - `05_karte_laden.lua`: trägt das Anfängergebiet in die Mudlet-Karte ein, ohne Vorhandenes zu überschreiben
-  - `99_start.lua`: baut die Oberfläche auf und lädt die Anfängerkarte
-- `build.py`: baut `Efferdland.mpackage`
-- `VERSION`: Paketversion
+**Deutsch** · [English](README.en.md)
 
-## Neue Version
-1. `VERSION` hochzählen und `python3 build.py` ausführen.
-2. `Efferdland.mpackage` mit einchecken.
-3. In EL_mudlib `EL_MUDLET_VERSION` in `sys/player/gmcp.h` auf denselben Wert setzen.
+**Efferdland** (früher **AnderLand**) ist ein deutschsprachiges Fantasy-MUD: ein textbasiertes Online-Rollenspiel, in dem du mit anderen Spielern eine große Welt erkundest, Quests löst, Gilden beitrittst und Abenteuer erlebst. Dieses Repository enthält das offizielle Paket für den MUD-Client [Mudlet](https://www.mudlet.org).
 
-Der Server schickt beim Login per GMCP `Client.GUI` mit Version und Adresse
-`https://raw.githubusercontent.com/Hutschat/EL_mudlet/main/Efferdland.mpackage`.
-Mudlet installiert das Paket, wenn es fehlt, und aktualisiert es, wenn sich die Version ändert.
-Im Spiel schaltet `gui aus` das Paket ab, `gui an` holt es zurück.
+## So kommst du ins Spiel
 
-## Anfängerkarte neu erzeugen
-Wenn sich Räume oder Ausgänge in EL_mittwelt ändern:
-`python3 tools/karte_mittwelt.py <Pfad zu EL_mittwelt>`, dann wie oben eine neue Version bauen.
+| | |
+|---|---|
+| Webseite | https://www.efferdland.de |
+| Server | `efferdland.de` |
+| Telnet-Port | `31415` |
+| TLS-Port (verschlüsselt) | `31416` |
+| Discord | https://discord.gg/8YE3bb6Kz |
+| Kontakt | mudgott@gmail.com |
 
-## Kartierskill
-Der Server schickt Raumnummer und Ausgänge nur für Räume, die der Spieler mit der EL_Karte kartiert hat (Mittwelt immer). Mit `autokarte an` (Standard) wird jeder neue Raum beim Betreten automatisch kartiert, mit Skillwurf und Magiepunkten.
+In Mudlet einfach ein neues Profil mit Server `efferdland.de` und Port `31415` anlegen (oder `31416` mit „Secure“). Den Rest erledigt das Spiel.
+
+## Was das Paket mitbringt
+
+Beim ersten Login mit Mudlet installiert sich das Paket automatisch und hält sich selbst aktuell:
+
+- **Balken** für Lebenspunkte, Magiepunkte und Gift
+- **Karte**, die sich beim Laufen selbst zeichnet. Das Anfängergebiet Mittwelt ist von Anfang an komplett eingezeichnet, der Rest der Welt wächst mit dem Kartierskill deines Charakters.
+- **Ebenen-Fenster** mit einem Reiter je Ebene, damit kein Gespräch im Spieltext untergeht
+- **Speedwalk**: Doppelklick auf einen Raum der Karte und dein Charakter läuft hin
+
+Du hast deine eigene Oberfläche? Mit `gui aus` im Spiel entfernst du das Paket, mit `gui an` kommt es zurück. `autokarte aus` schaltet das automatische Kartieren ab.
+
+## Was Efferdland sonst bietet
+
+- Einstellbare ANSI-Farben
+- Eine eigene Karte im Spiel zum Kartieren der Welt
+- Discord-Brücke: Eine Ebene des Spiels wird auf Discord gespiegelt
+- Intermud 2 und 3: Plaudern mit Spielern anderer MUDs
+- GMCP und TLS-Verschlüsselung
+
+## Für Entwickler
+
+Aufbau des Pakets, neue Versionen bauen und die Anfängerkarte neu erzeugen: siehe [ENTWICKLUNG.md](ENTWICKLUNG.md).
+
+Lizenz: MIT, siehe [LICENSE](LICENSE).
