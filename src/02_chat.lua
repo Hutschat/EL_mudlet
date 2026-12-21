@@ -9,7 +9,10 @@ C.styleOn  = "background-color: rgb(70,70,110); color: white; border: 1px solid 
 C.styleOff = "background-color: rgb(30,30,40); color: silver; border: 1px solid grey;"
 
 function C.build(parent)
-  if C.bar then
+  if C.box then
+    -- neue Oberflaeche nach Paket-Update: vorhandene Reiter mitnehmen
+    C.box:changeContainer(parent)
+    C.box:show()
     return
   end
   C.tabs, C.order, C.active = {}, {}, "Alle"
