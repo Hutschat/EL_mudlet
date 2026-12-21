@@ -117,6 +117,23 @@ local function cameVia(prevInfo, num)
   return nil
 end
 
+-- Platzhalter fuer Orte ohne Karte: ein einzelner Raum in einem eigenen
+-- Gebiet. So zeigt die Karte dort nicht mehr den zuletzt besuchten Ort.
+function M.showNowhere()
+  local hash = "el_unkartiert"
+  local id = getRoomIDbyHash(hash)
+  if id == -1 then
+    local area = getAreaTable()["Unkartiert"] or addAreaName("Unkartiert")
+    id = createRoomID()
+    addRoom(id)
+    setRoomIDbyHash(id, hash)
+    setRoomArea(id, area)
+    setRoomCoordinates(id, 0, 0, 0)
+    setRoomName(id, "Hier gibt es keine Karte")
+  end
+  centerview(id)
+end
+
 function M.update()
   local info = gmcp.Room and gmcp.Room.Info
   if not info then
@@ -134,6 +151,7 @@ function M.update()
       cecho("\n<grey>[Efferdland] Hier kann nicht kartiert werden.\n")
     end
     M.roomId, M.info = nil, nil
+    M.showNowhere()
     return
   end
   if not M.pending then
