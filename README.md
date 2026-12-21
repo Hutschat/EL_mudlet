@@ -7,7 +7,9 @@ Mudlet-Paket für Efferdland (früher AnderLand): GUI mit Lebens- und Magiepunkt
   - `01_gui.lua`: rechte Spalte mit Balken (LP, MP, Gift) aus `Char.Vitals`
   - `02_chat.lua`: Ebenen-Fenster mit Reitern aus `Comm.Channel.Text`
   - `03_mapper.lua`: Karte aus `Room.Info`, Speedwalk
-  - `99_start.lua`: baut die Oberfläche auf
+  - `04_karte.lua`: Anfängergebiet Mittwelt (erzeugt von `tools/karte_mittwelt.py`)
+  - `05_karte_laden.lua`: trägt das Anfängergebiet in die Mudlet-Karte ein, ohne Vorhandenes zu überschreiben
+  - `99_start.lua`: baut die Oberfläche auf und lädt die Anfängerkarte
 - `build.py`: baut `Efferdland.mpackage`
 - `VERSION`: Paketversion
 
@@ -20,3 +22,7 @@ Der Server schickt beim Login per GMCP `Client.GUI` mit Version und Adresse
 `https://raw.githubusercontent.com/Hutschat/EL_mudlet/main/Efferdland.mpackage`.
 Mudlet installiert das Paket, wenn es fehlt, und aktualisiert es, wenn sich die Version ändert.
 Im Spiel schaltet `gui aus` das Paket ab, `gui an` holt es zurück.
+
+## Anfängerkarte neu erzeugen
+Wenn sich Räume oder Ausgänge in EL_mittwelt ändern:
+`python3 tools/karte_mittwelt.py <Pfad zu EL_mittwelt>`, dann wie oben eine neue Version bauen.

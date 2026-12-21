@@ -30,13 +30,13 @@ M.abbrev = {
 
 -- Ausgaenge zu Raeumen, die noch nicht auf der Karte sind:
 -- pending[Zielnummer] = { {from = Mudlet-ID, dir = Richtung}, ... }
-local function loadPending()
+function M.loadPending()
   local raw = getMapUserData("el_pending")
   local ok, t = pcall(yajl.to_value, raw ~= "" and raw or "{}")
   M.pending = (ok and type(t) == "table") and t or {}
 end
 
-local function savePending()
+function M.savePending()
   setMapUserData("el_pending", yajl.to_string(M.pending))
 end
 
@@ -68,7 +68,7 @@ local function findSpot(area, x, y, z, dx, dy, dz)
   return x + dx, y + dy, z + dz
 end
 
-local function link(from, dir, to)
+function M.link(from, dir, to)
   local short = M.dirs[dir]
   if short then
     pcall(setExitStub, from, short, false)
@@ -76,6 +76,25 @@ local function link(from, dir, to)
   else
     addSpecialExit(from, to, dir)
   end
+end
+
+-- Ausgang merken, dessen Zielraum noch nicht auf der Karte ist
+function M.remember(id, dir, dest)
+  dest = tonumber(dest) or 0
+  if M.dirs[dir] then
+    setExitStub(id, M.dirs[dir], true)
+  end
+  if dest == 0 then
+    return
+  end
+  local key = tostring(dest)
+  M.pending[key] = M.pending[key] or {}
+  for _, w in ipairs(M.pending[key]) do
+    if w.from == id and w.dir == dir then
+      return
+    end
+  end
+  table.insert(M.pending[key], { from = id, dir = dir })
 end
 
 -- Richtung, in die man vom alten Raum aus in den neuen kam
@@ -104,7 +123,7 @@ function M.update()
     return
   end
   if not M.pending then
-    loadPending()
+    M.loadPending()
   end
   local num = tonumber(info.num)
   local hash = tostring(num)
@@ -140,24 +159,9 @@ function M.update()
     dest = tonumber(dest) or 0
     local target = dest ~= 0 and getRoomIDbyHash(tostring(dest)) or -1
     if target ~= -1 then
-      link(id, dir, target)
+      M.link(id, dir, target)
     else
-      if M.dirs[dir] then
-        setExitStub(id, M.dirs[dir], true)
-      end
-      if dest ~= 0 then
-        local key = tostring(dest)
-        M.pending[key] = M.pending[key] or {}
-        local known = false
-        for _, w in ipairs(M.pending[key]) do
-          if w.from == id and w.dir == dir then
-            known = true
-          end
-        end
-        if not known then
-          table.insert(M.pending[key], { from = id, dir = dir })
-        end
-      end
+      M.remember(id, dir, dest)
     end
   end
 
@@ -166,7 +170,7 @@ function M.update()
   if waiting then
     for _, w in ipairs(waiting) do
       if roomExists(w.from) then
-        link(w.from, w.dir, id)
+        M.link(w.from, w.dir, id)
       end
     end
     M.pending[hash] = nil
@@ -176,10 +180,10 @@ function M.update()
   -- gerade gekommen ist
   if prevId and via and prevId ~= id and roomExists(prevId)
      and tonumber(prevInfo.exits[via]) == 0 then
-    link(prevId, via, id)
+    M.link(prevId, via, id)
   end
 
-  savePending()
+  M.savePending()
   M.roomId, M.info = id, info
   centerview(id)
 end
