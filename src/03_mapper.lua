@@ -50,8 +50,13 @@ function M.savePending()
   setMapUserData("el_pending", yajl.to_string(M.pending))
 end
 
+-- Ab Version 20 liegt die ganze Welt in einem Gebiet, damit Uebergaenge
+-- zwischen Regionen (z.B. /d/... -> /gilden/...) ohne Sprung bleiben.
+-- Das Gebiet vom Server (info.area) wird nicht mehr genutzt.
+M.area = "Efferdland"
+
 local function areaId(name)
-  name = (name and name ~= "") and name or "Efferdland"
+  name = M.area
   local id = getAreaTable()[name]
   if not id then
     id = addAreaName(name)
@@ -354,7 +359,9 @@ function M.update()
     setRoomArea(id, area)
 
     local x, y, z = 0, 0, 0
-    if prevId and roomExists(prevId) and getRoomArea(prevId) == area then
+    -- nur neben den Vorgaenger, wenn man ueber einen Ausgang kam (nicht
+    -- nach Teleport oder Login)
+    if via and prevId and roomExists(prevId) and getRoomArea(prevId) == area then
       local px, py, pz = getRoomCoordinates(prevId)
       local dx, dy, dz = 0, 0, 0
       if via then
