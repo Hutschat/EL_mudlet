@@ -24,6 +24,7 @@ On your first login with Mudlet the package installs itself and keeps itself up 
 - **Gauges** for hit points, spell points and poison
 - **A map** that draws itself as you walk. The newbie area Mittwelt is fully mapped from the start; the rest of the world grows with your character's mapping skill.
 - **A channel window** with one tab per channel, so no conversation scrolls away in the game text
+- **Room types** as on the in-game EL_Karte: k tavern (yellow), l shop (green), p post office (blue), g guild (red), h house (grey), a harbour (teal). Upper case = teleporter gate.
 - **Speedwalk**: double-click a room on the map and your character walks there
 
 Already have your own interface? Type `gui aus` in the game to remove the package, `gui an` brings it back. `autokarte aus` turns off automatic mapping.
