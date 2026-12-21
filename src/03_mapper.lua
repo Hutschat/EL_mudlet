@@ -87,13 +87,10 @@ local function newPartSpot(area, info)
   for dir, dest in pairs(info.exits or {}) do
     dest = tonumber(dest) or 0
     local nb = dest ~= 0 and getRoomIDbyHash(tostring(dest)) or -1
-    local off = info.offsets and info.offsets[dir]
-    if nb ~= -1 and roomExists(nb) and getRoomArea(nb) == area
-       and type(off) == "table" then
+    local ox, oy, oz = M.offset(info, dir)
+    if nb ~= -1 and roomExists(nb) and getRoomArea(nb) == area and ox then
       local nx, ny, nz = getRoomCoordinates(nb)
-      local x = nx - (tonumber(off[1]) or 0)
-      local y = ny - (tonumber(off[2]) or 0)
-      local z = nz - (tonumber(off[3]) or 0)
+      local x, y, z = nx - ox, ny - oy, nz - oz
       if free(area, x, y, z) then
         return x, y, z
       end
@@ -145,6 +142,26 @@ M.vec = {
   s = {0, -1, 0}, sw = {-1, -1, 0}, w = {-1, 0, 0}, nw = {-1, 1, 0},
   up = {0, 0, 1}, down = {0, 0, -1},
 }
+
+-- Versatz eines Ausgangs. Der Server rechnet "nordwestunten" als
+-- (-1, 1, -1). Auf der Karte bleibt so ein Weg aber auf derselben Ebene,
+-- sonst landet der Raum eine Etage tiefer und die Karte wirkt leer.
+function M.offset(info, dir)
+  local short = M.short(dir)
+  local off = info and info.offsets and info.offsets[dir]
+  local dx, dy, dz
+  if type(off) == "table" then
+    dx, dy, dz = tonumber(off[1]) or 0, tonumber(off[2]) or 0, tonumber(off[3]) or 0
+  elseif short and M.vec[short] then
+    dx, dy, dz = M.vec[short][1], M.vec[short][2], M.vec[short][3]
+  else
+    return nil
+  end
+  if short and short ~= "up" and short ~= "down" then
+    dz = 0
+  end
+  return dx, dy, dz
+end
 
 -- Mudlets lange Namen aus getRoomExits() -> kurze Richtung
 M.long2short = {
@@ -293,19 +310,29 @@ function M.update()
     local x, y, z = 0, 0, 0
     if prevId and roomExists(prevId) and getRoomArea(prevId) == area then
       local px, py, pz = getRoomCoordinates(prevId)
-      local off = via and prevInfo.offsets and prevInfo.offsets[via]
       local dx, dy, dz = 0, 0, 0
-      if type(off) == "table" then
-        dx, dy, dz = tonumber(off[1]) or 0, tonumber(off[2]) or 0, tonumber(off[3]) or 0
-      elseif via and M.vec[M.short(via) or ""] then
-        local v = M.vec[M.short(via)]
-        dx, dy, dz = v[1], v[2], v[3]
+      if via then
+        dx, dy, dz = M.offset(prevInfo, via)
+        dx, dy, dz = dx or 0, dy or 0, dz or 0
       end
       x, y, z = findSpot(area, px, py, pz, dx, dy, dz)
     else
       x, y, z = newPartSpot(area, info)
     end
     setRoomCoordinates(id, x, y, z)
+  elseif via and prevId and roomExists(prevId)
+         and getRoomArea(prevId) == getRoomArea(id) then
+    -- Raum aus aelterer Version eine Etage zu tief/hoch gesetzt, weil
+    -- der Weg "...unten"/"...oben" hiess: auf die Ebene des Vorgaengers holen
+    local short = M.short(via)
+    local base = via:lower():gsub("ü", "ue")
+    if short and short ~= "up" and short ~= "down" and short ~= M.dirs[base] then
+      local px, py, pz = getRoomCoordinates(prevId)
+      local x, y, z = getRoomCoordinates(id)
+      if z ~= pz and free(getRoomArea(id), x, y, pz) then
+        setRoomCoordinates(id, x, y, pz)
+      end
+    end
   end
   setRoomName(id, info.name or "")
   M.prune(id, info.exits)
