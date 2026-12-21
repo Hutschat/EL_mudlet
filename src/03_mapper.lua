@@ -68,6 +68,40 @@ local function findSpot(area, x, y, z, dx, dy, dz)
   return x + dx, y + dy, z + dz
 end
 
+-- Platz fuer einen Raum ohne bekannten Vorgaenger im selben Gebiet.
+-- Kennt das Gebiet schon einen Nachbarn (ueber einen Ausgang), kommt der
+-- Raum daneben. Sonst beginnt ein neuer Teil rechts neben allem, was im
+-- Gebiet schon steht, damit er nicht in einen anderen Teil (z.B. die
+-- Insel) hineingezeichnet wird.
+local function newPartSpot(area, info)
+  for dir, dest in pairs(info.exits or {}) do
+    dest = tonumber(dest) or 0
+    local nb = dest ~= 0 and getRoomIDbyHash(tostring(dest)) or -1
+    local off = info.offsets and info.offsets[dir]
+    if nb ~= -1 and roomExists(nb) and getRoomArea(nb) == area
+       and type(off) == "table" then
+      local nx, ny, nz = getRoomCoordinates(nb)
+      local x = nx - (tonumber(off[1]) or 0)
+      local y = ny - (tonumber(off[2]) or 0)
+      local z = nz - (tonumber(off[3]) or 0)
+      if free(area, x, y, z) then
+        return x, y, z
+      end
+    end
+  end
+  local maxX
+  for _, rid in pairs(getAreaRooms(area) or {}) do
+    local rx = getRoomCoordinates(rid)
+    if rx and (not maxX or rx > maxX) then
+      maxX = rx
+    end
+  end
+  if not maxX then
+    return 0, 0, 0
+  end
+  return maxX + 20, 0, 0
+end
+
 function M.link(from, dir, to)
   local short = M.dirs[dir]
   if short then
@@ -179,8 +213,8 @@ function M.update()
         dx, dy, dz = tonumber(off[1]) or 0, tonumber(off[2]) or 0, tonumber(off[3]) or 0
       end
       x, y, z = findSpot(area, px, py, pz, dx, dy, dz)
-    elseif not free(area, 0, 0, 0) then
-      x, y, z = findSpot(area, 0, 0, 0, 1, -1, 0)
+    else
+      x, y, z = newPartSpot(area, info)
     end
     setRoomCoordinates(id, x, y, z)
   end

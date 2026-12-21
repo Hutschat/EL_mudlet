@@ -25,6 +25,33 @@ function EL.map.fixAreas()
   end
 end
 
+-- Bis Version 8 kam ein Raum ohne Vorgaenger im Gebiet immer an den
+-- Nullpunkt und landete so mitten in anderen Teilen (z.B. der Insel).
+-- Einmalig alle selbst erkundeten Gebiete leeren, sie entstehen beim
+-- naechsten Besuch richtig neu. Mittwelt wird ohnehin neu eingetragen.
+function EL.map.resetExplored()
+  if getMapUserData("el_gebiete_v9") == "1" then
+    return
+  end
+  local keep = { Mittwelt = true, Unkartiert = true, ["Default Area"] = true }
+  local names = {}
+  for name in pairs(getAreaTable()) do
+    if not keep[name] then
+      names[#names + 1] = name
+    end
+  end
+  for _, name in ipairs(names) do
+    deleteArea(name)
+  end
+  setMapUserData("el_gebiete_v9", "1")
+  if #names > 0 then
+    EL.map.pending = {}
+    EL.map.savePending()
+    cecho("\n<yellow>[Efferdland] Karte bereinigt: falsch platzierte Raeume "
+          .. "entfernt. Sie erscheinen beim naechsten Besuch neu.\n")
+  end
+end
+
 function EL.map.loadKarte()
   local k = EL.karte
   if not k then
