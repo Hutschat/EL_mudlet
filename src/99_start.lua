@@ -4,6 +4,7 @@ EL.gui.build()
 EL.map.removeGenericMapper()
 EL.map.fixAreas()
 EL.map.resetExplored()
+EL.map.resetAll()
 EL.map.loadKarte()
 EL.map.symEnvs()
 -- Nach Installation oder Update kam die Raum-Info schon vor dem Paket an.

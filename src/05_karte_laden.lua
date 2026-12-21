@@ -49,13 +49,36 @@ function EL.map.resetExplored()
   end
 end
 
+-- Version 20: ganze Welt in einem Gebiet "Efferdland". Einmalig alle
+-- alten Teilgebiete (auch Mittwelt) loeschen; Mittwelt kommt gleich
+-- danach mit loadKarte() ins neue Gebiet, der Rest beim Laufen.
+function EL.map.resetAll()
+  if getMapUserData("el_gesamt_v20") == "1" then
+    return
+  end
+  local keep = { Unkartiert = true, ["Default Area"] = true }
+  local names = {}
+  for name in pairs(getAreaTable()) do
+    if not keep[name] then
+      names[#names + 1] = name
+    end
+  end
+  for _, name in ipairs(names) do
+    deleteArea(name)
+  end
+  setMapUserData("el_gesamt_v20", "1")
+  EL.map.pending = {}
+  EL.map.savePending()
+  EL.map.roomId, EL.map.info = nil, nil
+end
+
 function EL.map.loadKarte()
   local k = EL.karte
   if not k then
     return
   end
   local M = EL.map
-  local area = getAreaTable()[k.area] or addAreaName(k.area)
+  local area = getAreaTable()[M.area] or addAreaName(M.area)
   local created = 0
 
   for _, r in ipairs(k.rooms) do
