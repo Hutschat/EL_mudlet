@@ -5,5 +5,6 @@ EL.map.removeGenericMapper()
 EL.map.fixAreas()
 EL.map.loadKarte()
 -- Nach Installation oder Update kam die Raum-Info schon vor dem Paket an.
--- Den aktuellen Raum deshalb gleich einmal auswerten.
+-- Aktuellen Raum und Balken deshalb gleich einmal auswerten.
 EL.map.update()
+EL.gui.vitalsUpdate()
