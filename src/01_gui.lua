@@ -1,4 +1,4 @@
--- Oberflaeche: rechte Spalte mit Balken, Karte und Ebenen-Fenster.
+-- Oberflaeche: rechte Spalte mit einer Zeile Balken, Karte und Ebenen-Fenster.
 
 EL.gui = EL.gui or {}
 local G = EL.gui
@@ -35,15 +35,16 @@ function G.build()
   G.right = Geyser.Container:new({
     name = "EL.right", x = "-" .. pct, y = 0, width = pct, height = "100%",
   })
-  G.vitals = Geyser.VBox:new({
-    name = "EL.vitals", x = 0, y = 0, width = "100%", height = "12%",
+  -- LP, MP und Gift nebeneinander in einer Zeile
+  G.vitals = Geyser.HBox:new({
+    name = "EL.vitalsbar", x = 0, y = 0, width = "100%", height = "4%",
   }, G.right)
   G.hp   = gauge("hp",   G.vitals, 190, 30, 30)
   G.sp   = gauge("sp",   G.vitals, 40, 80, 200)
   G.gift = gauge("gift", G.vitals, 40, 150, 40)
 
   G.mapper = Geyser.Mapper:new({
-    name = "EL.mapper", x = 0, y = "12%", width = "100%", height = "50%",
+    name = "EL.mapper", x = 0, y = "4%", width = "100%", height = "58%",
   }, G.right)
 
   G.chatBox = Geyser.Container:new({
