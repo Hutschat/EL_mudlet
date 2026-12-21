@@ -119,7 +119,16 @@ end
 
 function M.update()
   local info = gmcp.Room and gmcp.Room.Info
-  if not (info and info.num) then
+  if not info then
+    return
+  end
+  -- Raum mit P_NOMAP: nicht kartieren und den letzten Raum vergessen,
+  -- damit beim Verlassen keine falsche Verbindung entsteht
+  if tonumber(info.nomap) == 1 or not info.num then
+    if M.roomId then
+      cecho("\n<grey>[Efferdland] Hier kann nicht kartiert werden.\n")
+    end
+    M.roomId, M.info = nil, nil
     return
   end
   if not M.pending then
