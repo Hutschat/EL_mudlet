@@ -256,7 +256,7 @@ end
 
 -- Platzhalter fuer Orte ohne Karte: ein einzelner Raum in einem eigenen
 -- Gebiet. So zeigt die Karte dort nicht mehr den zuletzt besuchten Ort.
-function M.showNowhere()
+function M.showNowhere(neu)
   local hash = "el_unkartiert"
   local id = getRoomIDbyHash(hash)
   if id == -1 then
@@ -266,6 +266,11 @@ function M.showNowhere()
     setRoomIDbyHash(id, hash)
     setRoomArea(id, area)
     setRoomCoordinates(id, 0, 0, 0)
+  end
+  if neu then
+    setRoomName(id, "Hier gibt es keine Karte. Neu hier? "
+                    .. "'frag mupfelinchen nach park'")
+  else
     setRoomName(id, "Hier gibt es keine Karte")
   end
   centerview(id)
@@ -287,8 +292,16 @@ function M.update()
     elseif M.roomId then
       cecho("\n<grey>[Efferdland] Hier kann nicht kartiert werden.\n")
     end
+    local neu = tonumber(info.neu) == 1
+    if neu and not M.parkHint then
+      -- einmal pro Sitzung, sonst bei jedem Schritt
+      M.parkHint = true
+      cecho("\n<yellow>[Efferdland] Neu hier? Mupfelinchen bringt dich in den "
+            .. "Anfaengerpark, der ganz auf der Karte ist: "
+            .. "'frag mupfelinchen nach park'\n")
+    end
     M.roomId, M.info = nil, nil
-    M.showNowhere()
+    M.showNowhere(neu)
     return
   end
   if not M.pending then
@@ -322,11 +335,11 @@ function M.update()
     setRoomCoordinates(id, x, y, z)
   elseif via and prevId and roomExists(prevId)
          and getRoomArea(prevId) == getRoomArea(id) then
-    -- Raum aus aelterer Version eine Etage zu tief/hoch gesetzt, weil
-    -- der Weg "...unten"/"...oben" hiess: auf die Ebene des Vorgaengers holen
+    -- Raum aus aelterer Version auf falscher Etage (Wege "...unten"/
+    -- "...oben" zaehlten als Etagenwechsel): bei jedem waagerechten
+    -- Schritt auf die Etage des Vorgaengers holen
     local short = M.short(via)
-    local base = via:lower():gsub("ü", "ue")
-    if short and short ~= "up" and short ~= "down" and short ~= M.dirs[base] then
+    if short and short ~= "up" and short ~= "down" then
       local px, py, pz = getRoomCoordinates(prevId)
       local x, y, z = getRoomCoordinates(id)
       if z ~= pz and free(getRoomArea(id), x, y, pz) then
