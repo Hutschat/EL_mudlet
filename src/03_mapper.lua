@@ -102,11 +102,32 @@ local function newPartSpot(area, info)
   return maxX + 20, 0, 0
 end
 
-function M.link(from, dir, to)
+-- Mudlet-Richtung zu einem Ausgang. "nordwestunten", "ostoben" usw.
+-- sind im Spiel dieselbe Himmelsrichtung, nur mit Steigung.
+function M.short(dir)
   local short = M.dirs[dir]
+  if short then
+    return short
+  end
+  local base = dir:match("^(.-)oben$") or dir:match("^(.-)unten$")
+  if base and base ~= "" then
+    short = M.dirs[base]
+    if short and short ~= "up" and short ~= "down" then
+      return short
+    end
+  end
+  return nil
+end
+
+function M.link(from, dir, to)
+  local short = M.short(dir)
   if short then
     pcall(setExitStub, from, short, false)
     setExit(from, to, short)
+    -- echten Befehl fuer den Speedwalk merken
+    if M.dirs[dir] ~= short then
+      setRoomUserData(from, "cmd_" .. short, dir)
+    end
   else
     addSpecialExit(from, to, dir)
   end
@@ -115,8 +136,8 @@ end
 -- Ausgang merken, dessen Zielraum noch nicht auf der Karte ist
 function M.remember(id, dir, dest)
   dest = tonumber(dest) or 0
-  if M.dirs[dir] then
-    setExitStub(id, M.dirs[dir], true)
+  if M.short(dir) then
+    setExitStub(id, M.short(dir), true)
   end
   if dest == 0 then
     return
@@ -262,7 +283,13 @@ end)
 
 -- Speedwalk aus der Karte: Mudlet-Richtungen in Spielbefehle uebersetzen
 function doSpeedWalk()
-  for _, dir in ipairs(speedWalkDir) do
-    send(M.cmds[dir] or dir, false)
+  local from = getPlayerRoom()
+  for i, dir in ipairs(speedWalkDir) do
+    local cmd = from and getRoomUserData(from, "cmd_" .. dir)
+    if not cmd or cmd == "" then
+      cmd = M.cmds[dir] or dir
+    end
+    send(cmd, false)
+    from = tonumber(speedWalkPath[i])
   end
 end
