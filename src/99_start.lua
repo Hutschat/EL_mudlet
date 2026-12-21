@@ -6,6 +6,7 @@ EL.map.fixAreas()
 EL.map.resetExplored()
 EL.map.resetAll()
 EL.map.loadKarte()
+EL.map.relayoutOnce()
 EL.map.symEnvs()
 -- Nach Installation oder Update kam die Raum-Info schon vor dem Paket an.
 -- Freie Startkarte, aktuellen Raum und Balken deshalb gleich auswerten.
