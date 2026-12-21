@@ -301,9 +301,13 @@ local function neighbours(id)
   return list
 end
 
--- Alle Raeume, die von id aus ueber Ausgaenge erreichbar sind
-local function component(id)
+-- Alle Raeume, die von id aus ueber Ausgaenge erreichbar sind, ohne
+-- durch den Raum block zu gehen
+local function component(id, block)
   local seen, queue = { [id] = true }, { id }
+  if block then
+    seen[block] = true
+  end
   while #queue > 0 do
     local cur = table.remove(queue, 1)
     for _, n in ipairs(neighbours(cur)) do
@@ -312,6 +316,9 @@ local function component(id)
         queue[#queue + 1] = n.to
       end
     end
+  end
+  if block then
+    seen[block] = nil
   end
   return seen
 end
@@ -332,15 +339,21 @@ function M.join(prevId, prevInfo, via, id)
   if sx == 0 and sy == 0 and sz == 0 then
     return
   end
-  local part = component(id)
-  if part[prevId] then
-    return   -- schon verbunden, nichts zu schieben
+  -- Beide Seiten ohne den Schritt prev <-> id betrachten. Ein Raum, der
+  -- eine Luecke fuellt, ist mit beiden Seiten schon verbunden; zaehlt nur,
+  -- ob es noch einen anderen Weg zwischen ihnen gibt.
+  local part = component(id, prevId)
+  local other = component(prevId, id)
+  for rid in pairs(part) do
+    if other[rid] then
+      return   -- auch anders verbunden, nichts zu schieben
+    end
   end
   local fixed = fixedSet()
   local move, sign = part, 1
   for rid in pairs(part) do
     if fixed[rid] then
-      move, sign = component(prevId), -1
+      move, sign = other, -1
       break
     end
   end
