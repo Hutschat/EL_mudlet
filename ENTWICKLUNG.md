@@ -16,10 +16,17 @@
 ## Neue Version
 1. `VERSION` hochzählen und `python3 build.py` ausführen.
 2. `Efferdland.mpackage` mit einchecken.
-3. In EL_mudlib `EL_MUDLET_VERSION` in `sys/player/gmcp.h` auf denselben Wert setzen.
+3. Den Stand als eigenen Branch `paket-v<Version>` pushen
+   (z. B. `git push origin HEAD:refs/heads/paket-v10`). Die Adresse vorher nicht
+   aufrufen, sonst merkt sich der Zwischenspeicher ein „nicht gefunden“.
+4. In EL_mudlib `EL_MUDLET_VERSION` in `sys/player/gmcp.h` auf denselben Wert setzen,
+   erst danach die Mudlib neu laden.
 
 Der Server schickt beim Login per GMCP `Client.GUI` mit Version und Adresse
-`https://raw.githubusercontent.com/Hutschat/EL_mudlet/main/Efferdland.mpackage`.
+`https://raw.githubusercontent.com/Hutschat/EL_mudlet/paket-v<Version>/Efferdland.mpackage`.
+Die Adresse zeigt auf diesen Branch statt auf `main`, weil raw.githubusercontent.com
+Dateien einige Minuten zwischenspeichert: Über `main` bekam Mudlet nach einem
+Update oft noch das alte Paket.
 Mudlet installiert das Paket, wenn es fehlt, und aktualisiert es, wenn sich die Version ändert.
 Im Spiel schaltet `gui aus` das Paket ab, `gui an` holt es zurück.
 
