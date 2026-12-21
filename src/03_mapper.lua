@@ -163,6 +163,39 @@ function M.offset(info, dir)
   return dx, dy, dz
 end
 
+-- Raumtyp-Buchstaben wie auf der EL_Karte, farbig hinterlegt ueber
+-- eigene Raumumgebungen (Env-IDs ab 300). Grossbuchstaben (Teleportertor)
+-- haben dieselbe Farbe, andere Buchstaben (P_MAP_SYMBOL) Violett.
+M.symColors = {
+  k = { 300, 230, 190, 40 },   -- Kneipe
+  l = { 301, 60, 170, 60 },    -- Laden
+  p = { 302, 60, 130, 220 },   -- Post
+  g = { 303, 200, 60, 60 },    -- Gilde
+  h = { 304, 130, 130, 130 },  -- Haus
+  a = { 305, 40, 180, 190 },   -- Hafen
+}
+M.symOther = { 306, 160, 90, 200 }
+
+function M.symEnvs()
+  for _, c in pairs(M.symColors) do
+    setCustomEnvColor(c[1], c[2], c[3], c[4], 255)
+  end
+  setCustomEnvColor(M.symOther[1], M.symOther[2], M.symOther[3], M.symOther[4], 255)
+end
+
+function M.symbol(id, sym)
+  if type(sym) ~= "string" or sym == "" then
+    if getRoomEnv(id) >= 300 and getRoomEnv(id) <= 306 then
+      setRoomEnv(id, -1)
+      setRoomChar(id, "")
+    end
+    return
+  end
+  local c = M.symColors[sym:lower()] or M.symOther
+  setRoomChar(id, sym)
+  setRoomEnv(id, c[1])
+end
+
 -- Mudlets lange Namen aus getRoomExits() -> kurze Richtung
 M.long2short = {
   north = "n", northeast = "ne", east = "e", southeast = "se",
@@ -348,6 +381,7 @@ function M.update()
     end
   end
   setRoomName(id, info.name or "")
+  M.symbol(id, info.symbol)
   M.prune(id, info.exits)
 
   -- eigene Ausgaenge verbinden oder als Stummel merken
@@ -447,6 +481,11 @@ function M.karteFrei()
         ids[dest] = ensure(nr, x, y, z)
         table.insert(queue, dest)
       end
+    end
+  end
+  for num, r in pairs(byNum) do
+    if ids[num] then
+      M.symbol(ids[num], r.symbol)
     end
   end
 
