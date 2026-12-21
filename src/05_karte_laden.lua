@@ -20,8 +20,6 @@ function EL.map.fixAreas()
   if removed > 0 then
     EL.map.pending = {}
     EL.map.savePending()
-    cecho("\n<yellow>[Efferdland] Fehlerhafte Kartengebiete entfernt. "
-          .. "Die Raeume erscheinen beim naechsten Besuch neu.\n")
   end
 end
 
@@ -48,8 +46,6 @@ function EL.map.resetExplored()
   if #names > 0 then
     EL.map.pending = {}
     EL.map.savePending()
-    cecho("\n<yellow>[Efferdland] Karte bereinigt: falsch platzierte Raeume "
-          .. "entfernt. Sie erscheinen beim naechsten Besuch neu.\n")
   end
 end
 
@@ -108,8 +104,5 @@ function EL.map.loadKarte()
 
   if created > 0 then
     updateMap()
-    cecho(string.format(
-      "\n<green>[Efferdland] Karte des Anfaengergebiets eingetragen (%d Raeume).\n",
-      created))
   end
 end
