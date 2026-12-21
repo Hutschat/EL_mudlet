@@ -272,6 +272,145 @@ function M.remember(id, dir, dest)
   table.insert(M.pending[key], { from = id, dir = dir })
 end
 
+-- Raeume der Anfaengerkarte (Mittwelt) haben feste Plaetze aus dem Paket
+local function fixedSet()
+  local fixed = {}
+  for _, r in ipairs(EL.karte and EL.karte.rooms or {}) do
+    local id = getRoomIDbyHash(tostring(r.num))
+    if id ~= -1 then
+      fixed[id] = r
+    end
+  end
+  return fixed
+end
+
+-- Nachbarn eines Raums: { {to=id, v={dx,dy,dz} oder nil}, ... }
+local function neighbours(id)
+  local list = {}
+  for long, to in pairs(getRoomExits(id) or {}) do
+    local v = M.vec[M.long2short[long] or long]
+    list[#list + 1] = { to = to, v = v }
+  end
+  for cmd, to in pairs(getSpecialExitsSwap(id) or {}) do
+    to = tonumber(to)
+    if to then
+      local short = M.short(cmd)
+      list[#list + 1] = { to = to, v = short and M.vec[short] or nil }
+    end
+  end
+  return list
+end
+
+-- Alle Raeume, die von id aus ueber Ausgaenge erreichbar sind
+local function component(id)
+  local seen, queue = { [id] = true }, { id }
+  while #queue > 0 do
+    local cur = table.remove(queue, 1)
+    for _, n in ipairs(neighbours(cur)) do
+      if roomExists(n.to) and not seen[n.to] then
+        seen[n.to] = true
+        queue[#queue + 1] = n.to
+      end
+    end
+  end
+  return seen
+end
+
+-- Kommt man ueber einen Ausgang in einen Raum, der zu einem anderen,
+-- bisher nicht verbundenen Teil der Karte gehoert (z.B. die Startkarte
+-- von Erahamn), wird dieser Teil an die richtige Stelle neben den
+-- Vorgaenger geschoben, statt ihn mit einer langen Linie zu verbinden.
+-- Die Mittwelt bleibt fest, dann rueckt die andere Seite.
+function M.join(prevId, prevInfo, via, id)
+  local dx, dy, dz = M.offset(prevInfo, via)
+  if not dx then
+    return
+  end
+  local px, py, pz = getRoomCoordinates(prevId)
+  local x, y, z = getRoomCoordinates(id)
+  local sx, sy, sz = px + dx - x, py + dy - y, pz + dz - z
+  if sx == 0 and sy == 0 and sz == 0 then
+    return
+  end
+  local part = component(id)
+  if part[prevId] then
+    return   -- schon verbunden, nichts zu schieben
+  end
+  local fixed = fixedSet()
+  local move, sign = part, 1
+  for rid in pairs(part) do
+    if fixed[rid] then
+      move, sign = component(prevId), -1
+      break
+    end
+  end
+  for rid in pairs(move) do
+    if fixed[rid] then
+      return   -- beide Seiten fest: nicht schieben
+    end
+  end
+  for rid in pairs(move) do
+    local rx, ry, rz = getRoomCoordinates(rid)
+    setRoomCoordinates(rid, rx + sign * sx, ry + sign * sy, rz + sign * sz)
+  end
+end
+
+-- Einmal die ganze Karte neu anordnen: von der Mittwelt (feste Plaetze)
+-- aus Raum fuer Raum in Richtung der Ausgaenge. Teile ohne Verbindung
+-- kommen rechts daneben. Behebt Karten, die schon aus zwei Teilen mit
+-- langen Linien bestehen.
+function M.relayout()
+  local area = areaId()
+  local fixed = fixedSet()
+  local placed, used = {}, {}
+  local function key(x, y, z) return x .. ":" .. y .. ":" .. z end
+  local function put(id, x, y, z)
+    placed[id] = true
+    used[key(x, y, z)] = true
+    setRoomCoordinates(id, x, y, z)
+  end
+  local function spot(x, y, z, v)
+    v = v or { 1, -1, 0 }
+    for k = 1, 10 do
+      local nx, ny, nz = x + v[1] * k, y + v[2] * k, z + v[3] * k
+      if not used[key(nx, ny, nz)] then
+        return nx, ny, nz
+      end
+    end
+    return x + v[1], y + v[2], z + v[3]
+  end
+  local maxX = 0
+  local function grow(queue)
+    while #queue > 0 do
+      local cur = table.remove(queue, 1)
+      local cx, cy, cz = getRoomCoordinates(cur)
+      if cx > maxX then maxX = cx end
+      for _, n in ipairs(neighbours(cur)) do
+        if roomExists(n.to) and not placed[n.to]
+           and getRoomArea(n.to) == area then
+          local x, y, z = spot(cx, cy, cz, n.v)
+          put(n.to, x, y, z)
+          queue[#queue + 1] = n.to
+        end
+      end
+    end
+  end
+  local queue = {}
+  for id, r in pairs(fixed) do
+    put(id, r.x, r.y, r.z)
+    queue[#queue + 1] = id
+  end
+  grow(queue)
+  for _, id in pairs(getAreaRooms(area) or {}) do
+    if not placed[id] then
+      put(id, maxX + 20, 0, 0)
+      maxX = maxX + 20
+      grow({ id })
+    end
+  end
+  updateMap()
+end
+
 -- Richtung, in die man vom alten Raum aus in den neuen kam
 local function cameVia(prevInfo, num)
   if not prevInfo or not prevInfo.exits then
@@ -375,6 +514,7 @@ function M.update()
     setRoomCoordinates(id, x, y, z)
   elseif via and prevId and roomExists(prevId)
          and getRoomArea(prevId) == getRoomArea(id) then
+    M.join(prevId, prevInfo, via, id)
     -- Raum aus aelterer Version auf falscher Etage (Wege "...unten"/
     -- "...oben" zaehlten als Etagenwechsel): bei jedem waagerechten
     -- Schritt auf die Etage des Vorgaengers holen

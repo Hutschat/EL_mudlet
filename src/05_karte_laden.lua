@@ -72,6 +72,16 @@ function EL.map.resetAll()
   EL.map.roomId, EL.map.info = nil, nil
 end
 
+-- Version 26: Karten aus mehreren Teilen mit langen Linien einmal neu
+-- anordnen (nach loadKarte, damit die Mittwelt fest steht)
+function EL.map.relayoutOnce()
+  if getMapUserData("el_layout_v26") == "1" then
+    return
+  end
+  EL.map.relayout()
+  setMapUserData("el_layout_v26", "1")
+end
+
 function EL.map.loadKarte()
   local k = EL.karte
   if not k then
