@@ -8,6 +8,7 @@
   - `03_mapper.lua`: Karte aus `Room.Info`, Speedwalk
   - `04_karte.lua`: Anfängergebiet Mittwelt (erzeugt von `tools/karte_mittwelt.py`)
   - `05_karte_laden.lua`: trägt das Anfängergebiet in die Mudlet-Karte ein, ohne Vorhandenes zu überschreiben
+  - `06_generic_mapper.lua`: entfernt Mudlets allgemeinen Text-Mapper, der bei Efferdland nur Fehler meldet
   - `99_start.lua`: baut die Oberfläche auf und lädt die Anfängerkarte
 - `build.py`: baut `Efferdland.mpackage`
 - `VERSION`: Paketversion
