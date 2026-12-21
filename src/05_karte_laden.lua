@@ -2,6 +2,29 @@
 -- Mudlet-Karte ein. Vorhandene Raeume bleiben, wie sie sind; nur fehlende
 -- kommen dazu. Laeuft bei jeder Installation und jedem Update des Pakets.
 
+-- Bis Version 4 meldete der Server als Gebiet fuer alle Regionen "D" (bzw.
+-- "unbekannt"). Diese Sammelgebiete einmalig entfernen; die Raeume
+-- entstehen beim naechsten Betreten im richtigen Gebiet neu.
+function EL.map.fixAreas()
+  if getMapUserData("el_gebiete_v5") == "1" then
+    return
+  end
+  local removed = 0
+  for _, name in ipairs({ "D", "unbekannt" }) do
+    if getAreaTable()[name] then
+      deleteArea(name)
+      removed = removed + 1
+    end
+  end
+  setMapUserData("el_gebiete_v5", "1")
+  if removed > 0 then
+    EL.map.pending = {}
+    EL.map.savePending()
+    cecho("\n<yellow>[Efferdland] Fehlerhafte Kartengebiete entfernt. "
+          .. "Die Raeume erscheinen beim naechsten Besuch neu.\n")
+  end
+end
+
 function EL.map.loadKarte()
   local k = EL.karte
   if not k then
@@ -13,15 +36,18 @@ function EL.map.loadKarte()
 
   for _, r in ipairs(k.rooms) do
     local hash = tostring(r.num)
-    if getRoomIDbyHash(hash) == -1 then
-      local id = createRoomID()
+    local id = getRoomIDbyHash(hash)
+    if id == -1 then
+      id = createRoomID()
       addRoom(id)
       setRoomIDbyHash(id, hash)
-      setRoomArea(id, area)
-      setRoomCoordinates(id, r.x, r.y, r.z)
       setRoomName(id, r.name)
       created = created + 1
     end
+    -- Gebiet und Lage der Anfaengerkarte gelten immer, auch fuer Raeume,
+    -- die der Mapper vorher schon (womoeglich falsch) angelegt hat
+    setRoomArea(id, area)
+    setRoomCoordinates(id, r.x, r.y, r.z)
   end
 
   if not M.pending then
