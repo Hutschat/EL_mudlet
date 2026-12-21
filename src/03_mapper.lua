@@ -169,7 +169,7 @@ function M.offset(info, dir)
 end
 
 -- Raumtyp-Buchstaben wie auf der EL_Karte, farbig hinterlegt ueber
--- eigene Raumumgebungen (Env-IDs ab 300). Grossbuchstaben (Teleportertor)
+-- eigene Raumumgebungen (Env-IDs ab 300). Grossbuchstaben (Sehertor)
 -- haben dieselbe Farbe, andere Buchstaben (P_MAP_SYMBOL) Violett.
 M.symColors = {
   k = { 300, 230, 190, 40 },   -- Kneipe
@@ -177,7 +177,7 @@ M.symColors = {
   p = { 302, 60, 130, 220 },   -- Post
   g = { 303, 200, 60, 60 },    -- Gilde
   h = { 304, 130, 130, 130 },  -- Haus
-  a = { 305, 40, 180, 190 },   -- Hafen
+  a = { 305, 40, 180, 190 },   -- Transporter (Anleger)
 }
 M.symOther = { 306, 160, 90, 200 }
 
