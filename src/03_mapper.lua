@@ -1,0 +1,198 @@
+-- Mapper: zeichnet die Karte aus GMCP Room.Info.
+-- Room.Info liefert num (feste Raumnummer), name, area, exits
+-- ({Richtung = Raumnummer des Ziels, 0 = unbekannt}) und offsets
+-- ({Richtung = {x, y, z}}). Die Raumnummer des Servers ist der Hash
+-- des Mudlet-Raums (setRoomIDbyHash), die Mudlet-IDs bleiben lokal.
+
+mudlet = mudlet or {}
+mudlet.mapper_script = true
+
+EL.map = EL.map or {}
+local M = EL.map
+
+-- deutsche Richtung -> Mudlet-Richtung
+M.dirs = {
+  norden = "n", nordosten = "ne", osten = "e", suedosten = "se",
+  sueden = "s", suedwesten = "sw", westen = "w", nordwesten = "nw",
+  oben = "up", unten = "down", rein = "in", raus = "out",
+}
+-- Mudlet-Richtung -> Befehl im Spiel (fuer Speedwalk)
+M.cmds = {}
+for long, short in pairs(M.dirs) do
+  M.cmds[short] = long
+end
+-- Abkuerzungen, die Spieler tippen
+M.abbrev = {
+  n = "norden", no = "nordosten", o = "osten", so = "suedosten",
+  s = "sueden", sw = "suedwesten", w = "westen", nw = "nordwesten",
+  ob = "oben", u = "unten",
+}
+
+-- Ausgaenge zu Raeumen, die noch nicht auf der Karte sind:
+-- pending[Zielnummer] = { {from = Mudlet-ID, dir = Richtung}, ... }
+local function loadPending()
+  local raw = getMapUserData("el_pending")
+  local ok, t = pcall(yajl.to_value, raw ~= "" and raw or "{}")
+  M.pending = (ok and type(t) == "table") and t or {}
+end
+
+local function savePending()
+  setMapUserData("el_pending", yajl.to_string(M.pending))
+end
+
+local function areaId(name)
+  name = (name and name ~= "") and name or "Efferdland"
+  local id = getAreaTable()[name]
+  if not id then
+    id = addAreaName(name)
+  end
+  return id
+end
+
+local function free(area, x, y, z)
+  local rooms = getRoomsByPosition(area, x, y, z)
+  return not rooms or next(rooms) == nil
+end
+
+-- freien Platz nahe (x,y,z) in Richtung (dx,dy,dz) suchen
+local function findSpot(area, x, y, z, dx, dy, dz)
+  if dx == 0 and dy == 0 and dz == 0 then
+    dx, dy = 1, -1
+  end
+  for k = 1, 10 do
+    local nx, ny, nz = x + dx * k, y + dy * k, z + dz * k
+    if free(area, nx, ny, nz) then
+      return nx, ny, nz
+    end
+  end
+  return x + dx, y + dy, z + dz
+end
+
+local function link(from, dir, to)
+  local short = M.dirs[dir]
+  if short then
+    pcall(setExitStub, from, short, false)
+    setExit(from, to, short)
+  else
+    addSpecialExit(from, to, dir)
+  end
+end
+
+-- Richtung, in die man vom alten Raum aus in den neuen kam
+local function cameVia(prevInfo, num)
+  if not prevInfo or not prevInfo.exits then
+    return nil
+  end
+  local cmd = M.lastCmd and (M.abbrev[M.lastCmd] or M.lastCmd)
+  if cmd and prevInfo.exits[cmd] ~= nil then
+    local dest = tonumber(prevInfo.exits[cmd])
+    if dest == num or dest == 0 then
+      return cmd
+    end
+  end
+  for dir, dest in pairs(prevInfo.exits) do
+    if tonumber(dest) == num then
+      return dir
+    end
+  end
+  return nil
+end
+
+function M.update()
+  local info = gmcp.Room and gmcp.Room.Info
+  if not (info and info.num) then
+    return
+  end
+  if not M.pending then
+    loadPending()
+  end
+  local num = tonumber(info.num)
+  local hash = tostring(num)
+  local id = getRoomIDbyHash(hash)
+  local prevId, prevInfo = M.roomId, M.info
+  local via = cameVia(prevInfo, num)
+
+  if id == -1 then
+    id = createRoomID()
+    addRoom(id)
+    setRoomIDbyHash(id, hash)
+    local area = areaId(info.area)
+    setRoomArea(id, area)
+
+    local x, y, z = 0, 0, 0
+    if prevId and roomExists(prevId) and getRoomArea(prevId) == area then
+      local px, py, pz = getRoomCoordinates(prevId)
+      local off = via and prevInfo.offsets and prevInfo.offsets[via]
+      local dx, dy, dz = 0, 0, 0
+      if type(off) == "table" then
+        dx, dy, dz = tonumber(off[1]) or 0, tonumber(off[2]) or 0, tonumber(off[3]) or 0
+      end
+      x, y, z = findSpot(area, px, py, pz, dx, dy, dz)
+    elseif not free(area, 0, 0, 0) then
+      x, y, z = findSpot(area, 0, 0, 0, 1, -1, 0)
+    end
+    setRoomCoordinates(id, x, y, z)
+  end
+  setRoomName(id, info.name or "")
+
+  -- eigene Ausgaenge verbinden oder als Stummel merken
+  for dir, dest in pairs(info.exits or {}) do
+    dest = tonumber(dest) or 0
+    local target = dest ~= 0 and getRoomIDbyHash(tostring(dest)) or -1
+    if target ~= -1 then
+      link(id, dir, target)
+    else
+      if M.dirs[dir] then
+        setExitStub(id, M.dirs[dir], true)
+      end
+      if dest ~= 0 then
+        local key = tostring(dest)
+        M.pending[key] = M.pending[key] or {}
+        local known = false
+        for _, w in ipairs(M.pending[key]) do
+          if w.from == id and w.dir == dir then
+            known = true
+          end
+        end
+        if not known then
+          table.insert(M.pending[key], { from = id, dir = dir })
+        end
+      end
+    end
+  end
+
+  -- Ausgaenge anderer Raeume, die hierher fuehren
+  local waiting = M.pending[hash]
+  if waiting then
+    for _, w in ipairs(waiting) do
+      if roomExists(w.from) then
+        link(w.from, w.dir, id)
+      end
+    end
+    M.pending[hash] = nil
+  end
+
+  -- Ausgang mit unbekanntem Ziel (z.B. Tuer mit Funktion), durch den man
+  -- gerade gekommen ist
+  if prevId and via and prevId ~= id and roomExists(prevId)
+     and tonumber(prevInfo.exits[via]) == 0 then
+    link(prevId, via, id)
+  end
+
+  savePending()
+  M.roomId, M.info = id, info
+  centerview(id)
+end
+
+EL.on("gmcp.Room.Info", M.update)
+
+EL.on("sysDataSendRequest", function(_, cmd)
+  M.lastCmd = cmd and cmd:lower():match("^%s*(.-)%s*$")
+end)
+
+-- Speedwalk aus der Karte: Mudlet-Richtungen in Spielbefehle uebersetzen
+function doSpeedWalk()
+  for _, dir in ipairs(speedWalkDir) do
+    send(M.cmds[dir] or dir, false)
+  end
+end
