@@ -386,6 +386,89 @@ end
 
 EL.on("gmcp.Room.Info", M.update)
 
+-- EL.karte.frei: frei kartierte Raeume um den Startpunkt (nach dem Login).
+-- Fehlende Raeume werden vom Startraum aus ueber die Richtungen der
+-- Ausgaenge angelegt; den Namen bekommen sie beim ersten Betreten.
+-- Vorhandene Raeume bleiben, wo sie sind.
+function M.karteFrei()
+  local data = gmcp.EL and gmcp.EL.karte and gmcp.EL.karte.frei
+  if not (data and data.rooms and data.start) then
+    return
+  end
+  local byNum = {}
+  for _, r in ipairs(data.rooms) do
+    byNum[tonumber(r.num)] = r
+  end
+  local start = tonumber(data.start)
+  local startInfo = byNum[start]
+  if not startInfo then
+    return
+  end
+  local function ensure(r, x, y, z)
+    local hash = tostring(tonumber(r.num))
+    local id = getRoomIDbyHash(hash)
+    if id ~= -1 then
+      return id, false
+    end
+    id = createRoomID()
+    addRoom(id)
+    setRoomIDbyHash(id, hash)
+    local area = areaId(r.area)
+    setRoomArea(id, area)
+    if not x then
+      x, y, z = newPartSpot(area, r)
+    end
+    setRoomCoordinates(id, x, y, z)
+    setRoomName(id, "(noch nicht besucht)")
+    return id, true
+  end
+
+  -- Breitensuche vom Startraum, neue Raeume neben ihren Vorgaenger
+  local ids = {}
+  ids[start] = ensure(startInfo)
+  local queue, seen = { start }, { [start] = true }
+  while #queue > 0 do
+    local num = table.remove(queue, 1)
+    local r, id = byNum[num], ids[num]
+    for dir, dest in pairs(r.exits or {}) do
+      dest = tonumber(dest)
+      local nr = byNum[dest]
+      if nr and not seen[dest] then
+        seen[dest] = true
+        local area = areaId(nr.area)
+        local x, y, z
+        if getRoomArea(id) == area then
+          local px, py, pz = getRoomCoordinates(id)
+          local dx, dy, dz = M.offset(r, dir)
+          if dx then
+            x, y, z = findSpot(area, px, py, pz, dx, dy, dz)
+          end
+        end
+        ids[dest] = ensure(nr, x, y, z)
+        table.insert(queue, dest)
+      end
+    end
+  end
+
+  -- Ausgaenge eintragen (nur zwischen diesen Raeumen)
+  for num, r in pairs(byNum) do
+    local id = ids[num]
+    if id then
+      for dir, dest in pairs(r.exits or {}) do
+        local target = ids[tonumber(dest)]
+        if target then
+          M.link(id, dir, target)
+        end
+      end
+    end
+  end
+  if M.roomId and roomExists(M.roomId) then
+    centerview(M.roomId)
+  end
+end
+
+EL.on("gmcp.EL.karte.frei", M.karteFrei)
+
 EL.on("sysDataSendRequest", function(_, cmd)
   M.lastCmd = cmd and cmd:lower():match("^%s*(.-)%s*$")
 end)

@@ -60,8 +60,9 @@ function C.switch(name)
   end
 end
 
--- Ueberschrift "---- [Ebene:Wer] ----" nur, wenn sie sich gegenueber der
--- letzten Meldung im selben Fenster aendert, darunter nur der Text.
+-- Ueberschrift "---- [Ebene:Wer] TT.MM.JJJJ HH:MM ----" nur, wenn sie sich
+-- gegenueber der letzten Meldung im selben Fenster aendert (anderer
+-- Sprecher, andere Ebene oder neue Minute), darunter nur der Text.
 local function show(tab, head, body)
   if head and tab.lastHead ~= head then
     tab.console:cecho("<cyan>---- " .. head .. " ----\n")
@@ -81,11 +82,12 @@ function C.receive()
   local name = m.name or channel
   local head, body
   if type(m.message) == "string" then
+    local when = os.date("%d.%m.%Y %H:%M", tonumber(m.zeit) or os.time())
     if tonumber(m.emote) == 1 then
-      head = "[" .. name .. "]"
+      head = "[" .. name .. "] " .. when
       body = (m.talker or "") .. " " .. m.message
     else
-      head = "[" .. name .. ":" .. (m.talker or "") .. "]"
+      head = "[" .. name .. ":" .. (m.talker or "") .. "] " .. when
       body = m.message
     end
   else
