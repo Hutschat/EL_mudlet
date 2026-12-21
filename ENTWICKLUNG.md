@@ -16,13 +16,15 @@
 ## Neue Version
 1. `VERSION` hochzählen und `python3 build.py` ausführen.
 2. `Efferdland.mpackage` mit einchecken.
-3. Den Stand als Tag `v<Version>` pushen (z. B. `git tag v10 && git push origin v10`).
+3. Den Stand als eigenen Branch `paket-v<Version>` pushen
+   (z. B. `git push origin HEAD:refs/heads/paket-v10`). Die Adresse vorher nicht
+   aufrufen, sonst merkt sich der Zwischenspeicher ein „nicht gefunden“.
 4. In EL_mudlib `EL_MUDLET_VERSION` in `sys/player/gmcp.h` auf denselben Wert setzen,
    erst danach die Mudlib neu laden.
 
 Der Server schickt beim Login per GMCP `Client.GUI` mit Version und Adresse
-`https://raw.githubusercontent.com/Hutschat/EL_mudlet/v<Version>/Efferdland.mpackage`.
-Die Adresse zeigt auf den Tag statt auf `main`, weil raw.githubusercontent.com
+`https://raw.githubusercontent.com/Hutschat/EL_mudlet/paket-v<Version>/Efferdland.mpackage`.
+Die Adresse zeigt auf diesen Branch statt auf `main`, weil raw.githubusercontent.com
 Dateien einige Minuten zwischenspeichert: Über `main` bekam Mudlet nach einem
 Update oft noch das alte Paket.
 Mudlet installiert das Paket, wenn es fehlt, und aktualisiert es, wenn sich die Version ändert.
