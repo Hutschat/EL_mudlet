@@ -531,7 +531,7 @@ local function gagModus()
 end
 
 -- Speedwalk: vorher in den Ultrakurzmodus (schont das MUD), danach den
--- vorherigen Modus wiederherstellen
+-- vorherigen Modus wiederherstellen und den Zielraum zeigen
 function doSpeedWalk()
   local from = getPlayerRoom()
   local m = gmcp.EL and gmcp.EL.modus
@@ -551,5 +551,7 @@ function doSpeedWalk()
   end
   if switch then
     send(M.briefCmd[brief] or "lang", false)
+    -- Zielraum im gewohnten Modus zeigen
+    send("schau", false)
   end
 end
