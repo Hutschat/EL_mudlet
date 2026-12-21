@@ -21,11 +21,21 @@ M.cmds = {}
 for long, short in pairs(M.dirs) do
   M.cmds[short] = long
 end
--- Abkuerzungen, die Spieler tippen
+-- Abkuerzungen, die Spieler tippen (wie QueryDestinationString in
+-- EL_mudlib std/thing/language.c)
 M.abbrev = {
-  n = "norden", no = "nordosten", o = "osten", so = "suedosten",
-  s = "sueden", sw = "suedwesten", w = "westen", nw = "nordwesten",
-  ob = "oben", u = "unten",
+  n = "norden", s = "sueden", w = "westen", o = "osten",
+  no = "nordosten", sw = "suedwesten", nw = "nordwesten", so = "suedosten",
+  un = "unten", u = "unten", ob = "oben",
+  nun = "nordunten", sun = "suedunten", wun = "westunten", oun = "ostunten",
+  nu = "nordunten", su = "suedunten", wu = "westunten", ou = "ostunten",
+  wob = "westoben", sob = "suedoben", oob = "ostoben", nob = "nordoben",
+  noob = "nordostoben", swob = "suedwestoben", nwob = "nordwestoben",
+  soob = "suedostoben",
+  nou = "nordostunten", swu = "suedwestunten", nwu = "nordwestunten",
+  sou = "suedostunten",
+  noun = "nordostunten", swun = "suedwestunten", nwun = "nordwestunten",
+  soun = "suedostunten",
 }
 
 -- Ausgaenge zu Raeumen, die noch nicht auf der Karte sind:
@@ -102,21 +112,76 @@ local function newPartSpot(area, info)
   return maxX + 20, 0, 0
 end
 
--- Mudlet-Richtung zu einem Ausgang. "nordwestunten", "ostoben" usw.
--- sind im Spiel dieselbe Himmelsrichtung, nur mit Steigung.
+-- Himmelsrichtungen mit Steigung ("nordwestunten", "ostoben", wie im
+-- Mapmaster registriert) sind im Spiel dieselbe Richtung wie ohne.
+M.slope = {
+  nord = "n", nordost = "ne", ost = "e", suedost = "se",
+  sued = "s", suedwest = "sw", west = "w", nordwest = "nw",
+}
+
+-- Umlaute wie im Spiel schreiben ("suedunten" statt "südunten")
+local function plain(dir)
+  dir = dir:lower()
+  dir = dir:gsub("ü", "ue"):gsub("ö", "oe"):gsub("ä", "ae"):gsub("ß", "ss")
+  return dir
+end
+
+-- Mudlet-Richtung zu einem Ausgang, nil fuer Sonderausgaenge
 function M.short(dir)
-  local short = M.dirs[dir]
-  if short then
-    return short
+  dir = plain(dir)
+  if M.dirs[dir] then
+    return M.dirs[dir]
   end
   local base = dir:match("^(.-)oben$") or dir:match("^(.-)unten$")
   if base and base ~= "" then
-    short = M.dirs[base]
-    if short and short ~= "up" and short ~= "down" then
-      return short
-    end
+    return M.slope[base] or M.slope[base:gsub("en$", "")]
   end
   return nil
+end
+
+-- Versatz je Mudlet-Richtung, falls der Server keinen schickt
+M.vec = {
+  n = {0, 1, 0}, ne = {1, 1, 0}, e = {1, 0, 0}, se = {1, -1, 0},
+  s = {0, -1, 0}, sw = {-1, -1, 0}, w = {-1, 0, 0}, nw = {-1, 1, 0},
+  up = {0, 0, 1}, down = {0, 0, -1},
+}
+
+-- Mudlets lange Namen aus getRoomExits() -> kurze Richtung
+M.long2short = {
+  north = "n", northeast = "ne", east = "e", southeast = "se",
+  south = "s", southwest = "sw", west = "w", northwest = "nw",
+  up = "up", down = "down", ["in"] = "in", out = "out",
+}
+
+-- Ausgaenge entfernen, die der Server fuer diesen Raum nicht mehr meldet
+function M.prune(id, exits)
+  local want, wantSpecial = {}, {}
+  for dir in pairs(exits or {}) do
+    local short = M.short(dir)
+    if short then
+      want[short] = true
+    else
+      wantSpecial[dir] = true
+    end
+  end
+  for long in pairs(getRoomExits(id) or {}) do
+    local short = M.long2short[long] or long
+    if not want[short] then
+      setExit(id, -1, short)
+    end
+  end
+  for _, stub in pairs(getExitStubs1 and getExitStubs1(id) or {}) do
+    local short = ({ "n", "ne", "nw", "e", "w", "s", "se", "sw",
+                     "up", "down", "in", "out" })[tonumber(stub)]
+    if short and not want[short] then
+      setExitStub(id, short, false)
+    end
+  end
+  for cmd in pairs(getSpecialExitsSwap(id) or {}) do
+    if not wantSpecial[cmd] then
+      removeSpecialExit(id, cmd)
+    end
+  end
 end
 
 function M.link(from, dir, to)
@@ -125,7 +190,7 @@ function M.link(from, dir, to)
     pcall(setExitStub, from, short, false)
     setExit(from, to, short)
     -- echten Befehl fuer den Speedwalk merken
-    if M.dirs[dir] ~= short then
+    if M.dirs[plain(dir)] ~= short then
       setRoomUserData(from, "cmd_" .. short, dir)
     end
   else
@@ -232,6 +297,9 @@ function M.update()
       local dx, dy, dz = 0, 0, 0
       if type(off) == "table" then
         dx, dy, dz = tonumber(off[1]) or 0, tonumber(off[2]) or 0, tonumber(off[3]) or 0
+      elseif via and M.vec[M.short(via) or ""] then
+        local v = M.vec[M.short(via)]
+        dx, dy, dz = v[1], v[2], v[3]
       end
       x, y, z = findSpot(area, px, py, pz, dx, dy, dz)
     else
@@ -240,6 +308,7 @@ function M.update()
     setRoomCoordinates(id, x, y, z)
   end
   setRoomName(id, info.name or "")
+  M.prune(id, info.exits)
 
   -- eigene Ausgaenge verbinden oder als Stummel merken
   for dir, dest in pairs(info.exits or {}) do
