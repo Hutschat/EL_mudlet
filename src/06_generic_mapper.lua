@@ -7,8 +7,6 @@ function EL.map.removeGenericMapper()
   if table.contains(getPackages(), "generic_mapper") then
     tempTimer(0, function()
       uninstallPackage("generic_mapper")
-      cecho("\n<yellow>[Efferdland] Den allgemeinen Mapper von Mudlet "
-            .. "(generic_mapper) entfernt, die Karte kommt jetzt per GMCP vom Spiel.\n")
     end)
   end
 end

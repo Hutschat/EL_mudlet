@@ -284,21 +284,21 @@ function M.update()
   -- Raum mit P_NOMAP: nicht kartieren und den letzten Raum vergessen,
   -- damit beim Verlassen keine falsche Verbindung entsteht
   if tonumber(info.nomap) == 1 or not info.num then
-    if tonumber(info.kartiert) == 0 then
+    local neu = tonumber(info.neu) == 1
+    if neu then
+      -- Neue Spieler: nur der Weg in den Park, einmal pro Sitzung
+      if not M.parkHint then
+        M.parkHint = true
+        cecho("\n<yellow>[Efferdland] Neu hier? Mupfelinchen bringt dich in den "
+              .. "Anfaengerpark: 'frag mupfelinchen nach park'\n")
+      end
+    elseif tonumber(info.kartiert) == 0 then
       -- noch nicht mit der EL_Karte kartiert: erst "kartiere" (oder
       -- "autokarte an") traegt den Raum ein, dann kommt Room.Info neu
       cecho("\n<grey>[Efferdland] Dieser Raum ist noch nicht kartiert. "
             .. "Mit 'kartiere' traegst du ihn ein.\n")
     elseif M.roomId then
       cecho("\n<grey>[Efferdland] Hier kann nicht kartiert werden.\n")
-    end
-    local neu = tonumber(info.neu) == 1
-    if neu and not M.parkHint then
-      -- einmal pro Sitzung, sonst bei jedem Schritt
-      M.parkHint = true
-      cecho("\n<yellow>[Efferdland] Neu hier? Mupfelinchen bringt dich in den "
-            .. "Anfaengerpark, der ganz auf der Karte ist: "
-            .. "'frag mupfelinchen nach park'\n")
     end
     M.roomId, M.info = nil, nil
     M.showNowhere(neu)
