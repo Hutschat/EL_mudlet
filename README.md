@@ -22,7 +22,7 @@ In Mudlet einfach ein neues Profil mit Server `efferdland.de` und Port `31415` a
 Beim ersten Login mit Mudlet installiert sich das Paket automatisch und hält sich selbst aktuell:
 
 - **Balken** für Lebenspunkte, Magiepunkte und Gift
-- **Karte**, die sich beim Laufen selbst zeichnet. Das Anfängergebiet Mittwelt ist von Anfang an komplett eingezeichnet, der Rest der Welt wächst mit dem Kartierskill deines Charakters.
+- **Karte**, die sich beim Laufen selbst zeichnet. Mittwelt und bis zu zehn Räume am eigenen Rassenstartpunkt sind von Anfang an kartiert; der Rest wächst mit dem Kartierskill deines Charakters.
 - **Ebenen-Fenster** mit einem Reiter je Ebene, damit kein Gespräch im Spieltext untergeht
 - **Raumtypen** wie auf der EL_Karte: k Kneipe (gelb), l Laden (grün), p Post (blau), g Gilde (rot), h Haus (grau), a Hafen (türkis). Großbuchstabe = Teleportertor.
 - **Speedwalk**: Doppelklick auf einen Raum der Karte und dein Charakter läuft hin
