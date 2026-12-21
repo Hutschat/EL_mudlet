@@ -125,7 +125,12 @@ function M.update()
   -- Raum mit P_NOMAP: nicht kartieren und den letzten Raum vergessen,
   -- damit beim Verlassen keine falsche Verbindung entsteht
   if tonumber(info.nomap) == 1 or not info.num then
-    if M.roomId then
+    if tonumber(info.kartiert) == 0 then
+      -- noch nicht mit der EL_Karte kartiert: erst "kartiere" (oder
+      -- "autokarte an") traegt den Raum ein, dann kommt Room.Info neu
+      cecho("\n<grey>[Efferdland] Dieser Raum ist noch nicht kartiert. "
+            .. "Mit 'kartiere' traegst du ihn ein.\n")
+    elseif M.roomId then
       cecho("\n<grey>[Efferdland] Hier kann nicht kartiert werden.\n")
     end
     M.roomId, M.info = nil, nil
