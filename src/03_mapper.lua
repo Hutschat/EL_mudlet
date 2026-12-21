@@ -530,16 +530,17 @@ local function gagModus()
                    function() deleteLine() end, 2)
 end
 
--- Speedwalk: vorher in den Ultrakurzmodus (schont das MUD), danach den
+-- Speedwalk: vorher in den Kurzmodus (schont das MUD), danach den
 -- vorherigen Modus wiederherstellen und den Zielraum zeigen
 function doSpeedWalk()
   local from = getPlayerRoom()
   local m = gmcp.EL and gmcp.EL.modus
   local brief = m and tonumber(m.brief)
-  local switch = brief ~= nil and brief ~= 2 and #speedWalkDir > 1
+  -- nur aus dem Langmodus umschalten (kurz/ultrakurz bleiben)
+  local switch = brief == 0 and #speedWalkDir > 1
   if switch then
     gagModus()
-    send("ultrakurz", false)
+    send("kurz", false)
   end
   for i, dir in ipairs(speedWalkDir) do
     local cmd = from and getRoomUserData(from, "cmd_" .. dir)
