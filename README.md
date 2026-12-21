@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo/EL_Logo_512x512.png" width="256" alt="Logo von Efferdland: ein Segelschiff vor einer Burg und einem Leuchtturm">
+</p>
+
 # Efferdland – Mudlet-Paket
 
 **Deutsch** · [English](README.en.md)

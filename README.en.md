@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo/EL_Logo_512x512.png" width="256" alt="Efferdland logo: a sailing ship in front of a castle and a lighthouse">
+</p>
+
 # Efferdland – Mudlet package
 
 [Deutsch](README.md) · **English**
