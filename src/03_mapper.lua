@@ -520,8 +520,27 @@ EL.on("sysDataSendRequest", function(_, cmd)
 end)
 
 -- Speedwalk aus der Karte: Mudlet-Richtungen in Spielbefehle uebersetzen
+-- Modusbefehle des MUDs (EL.modus brief: 0 lang, 1 kurz, 2 ultrakurz)
+M.briefCmd = { [0] = "lang", [1] = "kurz", [2] = "ultrakurz" }
+
+-- Beide Bestaetigungen "Du bist nun im ...modus." beim Speedwalk
+-- ausblenden (ein Trigger, der nach zwei Zeilen verfaellt)
+local function gagModus()
+  tempRegexTrigger('^Du bist nun im "(Lang|Kurz|Ultrakurz)"modus\\.$',
+                   function() deleteLine() end, 2)
+end
+
+-- Speedwalk: vorher in den Ultrakurzmodus (schont das MUD), danach den
+-- vorherigen Modus wiederherstellen
 function doSpeedWalk()
   local from = getPlayerRoom()
+  local m = gmcp.EL and gmcp.EL.modus
+  local brief = m and tonumber(m.brief)
+  local switch = brief ~= nil and brief ~= 2 and #speedWalkDir > 1
+  if switch then
+    gagModus()
+    send("ultrakurz", false)
+  end
   for i, dir in ipairs(speedWalkDir) do
     local cmd = from and getRoomUserData(from, "cmd_" .. dir)
     if not cmd or cmd == "" then
@@ -529,5 +548,8 @@ function doSpeedWalk()
     end
     send(cmd, false)
     from = tonumber(speedWalkPath[i])
+  end
+  if switch then
+    send(M.briefCmd[brief] or "lang", false)
   end
 end
