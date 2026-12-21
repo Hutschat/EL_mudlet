@@ -322,11 +322,11 @@ function M.update()
     setRoomCoordinates(id, x, y, z)
   elseif via and prevId and roomExists(prevId)
          and getRoomArea(prevId) == getRoomArea(id) then
-    -- Raum aus aelterer Version eine Etage zu tief/hoch gesetzt, weil
-    -- der Weg "...unten"/"...oben" hiess: auf die Ebene des Vorgaengers holen
+    -- Raum aus aelterer Version auf falscher Etage (Wege "...unten"/
+    -- "...oben" zaehlten als Etagenwechsel): bei jedem waagerechten
+    -- Schritt auf die Etage des Vorgaengers holen
     local short = M.short(via)
-    local base = via:lower():gsub("ü", "ue")
-    if short and short ~= "up" and short ~= "down" and short ~= M.dirs[base] then
+    if short and short ~= "up" and short ~= "down" then
       local px, py, pz = getRoomCoordinates(prevId)
       local x, y, z = getRoomCoordinates(id)
       if z ~= pz and free(getRoomArea(id), x, y, pz) then

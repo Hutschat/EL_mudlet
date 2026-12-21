@@ -27,10 +27,11 @@ end
 
 -- Bis Version 8 kam ein Raum ohne Vorgaenger im Gebiet immer an den
 -- Nullpunkt und landete so mitten in anderen Teilen (z.B. der Insel).
+-- Bis Version 12 kamen Wege wie "nordostunten" eine Etage tiefer.
 -- Einmalig alle selbst erkundeten Gebiete leeren, sie entstehen beim
 -- naechsten Besuch richtig neu. Mittwelt wird ohnehin neu eingetragen.
 function EL.map.resetExplored()
-  if getMapUserData("el_gebiete_v9") == "1" then
+  if getMapUserData("el_gebiete_v14") == "1" then
     return
   end
   local keep = { Mittwelt = true, Unkartiert = true, ["Default Area"] = true }
@@ -43,7 +44,7 @@ function EL.map.resetExplored()
   for _, name in ipairs(names) do
     deleteArea(name)
   end
-  setMapUserData("el_gebiete_v9", "1")
+  setMapUserData("el_gebiete_v14", "1")
   if #names > 0 then
     EL.map.pending = {}
     EL.map.savePending()
