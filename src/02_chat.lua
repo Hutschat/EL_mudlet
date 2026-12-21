@@ -60,18 +60,42 @@ function C.switch(name)
   end
 end
 
+-- Ueberschrift "---- [Ebene:Wer] ----" nur, wenn sie sich gegenueber der
+-- letzten Meldung im selben Fenster aendert, darunter nur der Text.
+local function show(tab, head, body)
+  if head and tab.lastHead ~= head then
+    tab.console:cecho("<cyan>---- " .. head .. " ----\n")
+    tab.lastHead = head
+  elseif not head then
+    tab.lastHead = nil
+  end
+  tab.console:echo(body)
+end
+
 function C.receive()
   local m = gmcp.Comm and gmcp.Comm.Channel and gmcp.Comm.Channel.Text
   if not (C.tabs and m and m.text) then
     return
   end
-  local text = m.text
-  if text:sub(-1) ~= "\n" then
-    text = text .. "\n"
-  end
   local channel = m.channel or "?"
-  C.tabs["Alle"].console:echo(text)
-  C.addTab(channel).console:echo(text)
+  local name = m.name or channel
+  local head, body
+  if type(m.message) == "string" then
+    if tonumber(m.emote) == 1 then
+      head = "[" .. name .. "]"
+      body = (m.talker or "") .. " " .. m.message
+    else
+      head = "[" .. name .. ":" .. (m.talker or "") .. "]"
+      body = m.message
+    end
+  else
+    body = m.text
+  end
+  if body:sub(-1) ~= "\n" then
+    body = body .. "\n"
+  end
+  show(C.tabs["Alle"], head, body)
+  show(C.addTab(channel), head, body)
 end
 
 EL.on("gmcp.Comm.Channel.Text", C.receive)
