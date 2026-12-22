@@ -68,7 +68,7 @@ end
 -- Sprecher, andere Ebene oder neue Minute), darunter nur der Text.
 local function show(tab, head, body)
   if head and tab.lastHead ~= head then
-    tab.console:cecho("<cyan>---- " .. head .. " ----\n")
+    tab.console:cecho("<cyan>" .. head .. "\n")
     tab.lastHead = head
   elseif not head then
     tab.lastHead = nil
