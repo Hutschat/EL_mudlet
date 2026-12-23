@@ -85,10 +85,11 @@ end
 
 -- Platz fuer einen Raum ohne bekannten Vorgaenger im selben Gebiet.
 -- Kennt das Gebiet schon einen Nachbarn (ueber einen Ausgang), kommt der
--- Raum daneben. Sonst beginnt ein neuer Teil rechts neben allem, was im
+-- Raum daneben, notfalls ein paar Felder weiter. Sonst beginnt ein neuer Teil rechts neben allem, was im
 -- Gebiet schon steht, damit er nicht in einen anderen Teil (z.B. die
 -- Insel) hineingezeichnet wird.
 local function newPartSpot(area, info, from, off)
+  local nearX, nearY, nearZ
   for dir, dest in pairs(info.exits or {}) do
     dest = tonumber(dest) or 0
     local nb = dest ~= 0 and getRoomIDbyHash(tostring(dest)) or -1
@@ -99,7 +100,13 @@ local function newPartSpot(area, info, from, off)
       if free(area, x, y, z) then
         return x, y, z
       end
+      if not nearX then
+        nearX, nearY, nearZ = findSpot(area, nx, ny, nz, -ox, -oy, -oz)
+      end
     end
+  end
+  if nearX then
+    return nearX, nearY, nearZ
   end
   -- ueber einen Befehl gekommen: neben den vorigen Raum
   if from and getRoomArea(from) == area then
@@ -361,56 +368,83 @@ local function neighbours(id)
   return list
 end
 
--- Alle Raeume, die von id aus ueber Ausgaenge erreichbar sind, ohne
--- durch den Raum block zu gehen
-local function component(id, block)
-  local seen, queue = { [id] = true }, { id }
-  if block then
-    seen[block] = true
+-- Weiter auseinander als so viele Felder: der Ausgang haelt die Karte
+-- nicht zusammen. Muss kleiner sein als der Abstand, mit dem newPartSpot
+-- neue Teile beginnt (20).
+M.maxGap = 12
+
+-- Abstand zweier Raeume in Feldern (groesster Wert der drei Achsen)
+local function gap(a, b)
+  local ax, ay, az = getRoomCoordinates(a)
+  local bx, by, bz = getRoomCoordinates(b)
+  return math.max(math.abs(ax - bx), math.abs(ay - by), math.abs(az - bz))
+end
+
+-- Welche Raeume haengen auf der Karte zusammen? { [id] = { Nachbar, ... } }
+-- in beide Richtungen, auch bei Einbahnwegen. Ausgaenge, deren Raeume weit
+-- auseinander liegen, zaehlen nicht, ausser der Abstand ist gewollt
+-- (P_MAP_EXITS, siehe M.attach). Der Schritt a <-> b wird ausgelassen.
+local function linksWithout(area, a, b)
+  local links = {}
+  local function add(from, to)
+    links[from] = links[from] or {}
+    table.insert(links[from], to)
   end
-  while #queue > 0 do
-    local cur = table.remove(queue, 1)
-    for _, n in ipairs(neighbours(cur)) do
-      if roomExists(n.to) and not seen[n.to] then
-        seen[n.to] = true
-        queue[#queue + 1] = n.to
+  for _, id in pairs(getAreaRooms(area) or {}) do
+    for _, n in ipairs(neighbours(id)) do
+      local to = n.to
+      if to ~= id and not (id == a and to == b) and not (id == b and to == a)
+         and roomExists(to) and getRoomArea(to) == area
+         and (gap(id, to) <= M.maxGap
+              or getRoomUserData(id, "el_near_" .. to) == "2") then
+        add(id, to)
+        add(to, id)
       end
     end
   end
-  if block then
-    seen[block] = nil
-  end
-  return seen
+  return links
 end
 
--- Die beiden Seiten eines Schritts prev -> id, ohne diesen Schritt
--- betrachtet. Liefert die Raeume, die verschoben werden duerfen, und das
--- Vorzeichen (1: die Seite von id, -1: die Seite von prev). nil, wenn
--- beide Seiten auch anders verbunden sind oder beide feste Plaetze haben.
--- Ein Raum, der eine Luecke fuellt, ist mit beiden Seiten schon verbunden;
--- zaehlt nur, ob es noch einen anderen Weg zwischen ihnen gibt.
+-- Kartenteil, zu dem id gehoert, und die Anzahl seiner Raeume
+local function component(id, links)
+  local seen, queue = { [id] = true }, { id }
+  local pos = 1
+  while pos <= #queue do
+    for _, to in ipairs(links[queue[pos]] or {}) do
+      if not seen[to] then
+        seen[to] = true
+        queue[#queue + 1] = to
+      end
+    end
+    pos = pos + 1
+  end
+  return seen, #queue
+end
+
+-- Die beiden Kartenteile eines Schritts prev -> id, ohne diesen Schritt
+-- betrachtet. Liefert die Raeume, die verschoben werden (der kleinere
+-- Teil, aber nie feste Plaetze), und das Vorzeichen (1: die Seite von id,
+-- -1: die Seite von prev). nil, wenn beide Raeume schon im selben Teil
+-- liegen oder beide Teile feste Plaetze haben.
 local function movable(prevId, id)
-  local part = component(id, prevId)
-  local other = component(prevId, id)
-  for rid in pairs(part) do
-    if other[rid] then
-      return nil
-    end
+  local links = linksWithout(getRoomArea(id), prevId, id)
+  local part, partSize = component(id, links)
+  if part[prevId] then
+    return nil
   end
-  local fixed = fixedSet()
-  local move, sign = part, 1
-  for rid in pairs(part) do
-    if fixed[rid] then
-      move, sign = other, -1
-      break
-    end
+  local other, otherSize = component(prevId, links)
+  local partFixed, otherFixed = false, false
+  for rid in pairs(fixedSet()) do
+    partFixed = partFixed or part[rid] == true
+    otherFixed = otherFixed or other[rid] == true
   end
-  for rid in pairs(move) do
-    if fixed[rid] then
-      return nil
-    end
+  if partFixed and otherFixed then
+    return nil
   end
-  return move, sign
+  if partFixed or (not otherFixed and otherSize < partSize) then
+    return other, -1
+  end
+  return part, 1
 end
 
 local function shift(move, sx, sy, sz)
@@ -428,7 +462,7 @@ local function candidates(off)
     local function unit(n)
       return n > 0 and 1 or n < 0 and -1 or 0
     end
-    for k = 0, 40 do
+    for k = 0, 8 do
       list[#list + 1] = { off[1] + unit(off[1]) * k,
                           off[2] + unit(off[2]) * k,
                           off[3] + unit(off[3]) * k }
@@ -437,7 +471,7 @@ local function candidates(off)
   end
   local around = { {1, -1}, {1, 1}, {-1, -1}, {-1, 1},
                    {1, 0}, {-1, 0}, {0, -1}, {0, 1} }
-  for k = 1, 40 do
+  for k = 1, 8 do
     for _, v in ipairs(around) do
       list[#list + 1] = { v[1] * k, v[2] * k, 0 }
     end
@@ -445,18 +479,58 @@ local function candidates(off)
   return list
 end
 
+-- Die Kartenteile von prev und id aneinanderschieben. off: Versatz
+-- {x,y,z} von prev zu id oder nil, wenn die Lage unbekannt ist. Genommen
+-- wird der naechste Platz, an dem nichts ueberdeckt wird; gibt es in der
+-- Naehe keinen, der mit den wenigsten Ueberdeckungen.
+-- Liefert true, wenn der Teil jetzt daneben liegt.
+local function place(prevId, id, off)
+  local move, sign = movable(prevId, id)
+  if not move then
+    return false
+  end
+  local px, py, pz = getRoomCoordinates(prevId)
+  local x, y, z = getRoomCoordinates(id)
+  local used = {}
+  for _, rid in pairs(getAreaRooms(getRoomArea(id)) or {}) do
+    if not move[rid] then
+      local rx, ry, rz = getRoomCoordinates(rid)
+      used[rx .. ":" .. ry .. ":" .. rz] = true
+    end
+  end
+  local best, bestHits
+  for _, c in ipairs(candidates(off)) do
+    local sx = sign * (px + c[1] - x)
+    local sy = sign * (py + c[2] - y)
+    local sz = sign * (pz + c[3] - z)
+    local hits = 0
+    for rid in pairs(move) do
+      local rx, ry, rz = getRoomCoordinates(rid)
+      if used[(rx + sx) .. ":" .. (ry + sy) .. ":" .. (rz + sz)] then
+        hits = hits + 1
+      end
+    end
+    if not best or hits < bestHits then
+      best, bestHits = { sx, sy, sz }, hits
+    end
+    if hits == 0 then
+      break
+    end
+  end
+  shift(move, best[1], best[2], best[3])
+  return true
+end
+
 -- Den Teil der Karte mit dem Raum id neben den Raum prev schieben, wenn
--- der Weg dorthin keine uebliche Richtung hat. off: Versatz {x,y,z} oder
--- nil, wenn die Lage unbekannt ist. Der Teil kommt auf den naechsten
--- Platz, an dem er keinen anderen Raum ueberdeckt. Das Paar wird gemerkt,
--- damit der Rueckweg nicht wieder etwas verschiebt; force (Lage aus
--- P_MAP_EXITS geaendert) setzt sich darueber hinweg.
+-- der Weg dorthin keine uebliche Richtung hat. off wie bei place(). Das
+-- Paar wird gemerkt, damit der Rueckweg nicht wieder etwas verschiebt;
+-- force (Lage aus P_MAP_EXITS geaendert) setzt sich darueber hinweg.
+-- (Merker "1" stammt aus Version 29 und zaehlt nicht mehr.)
 function M.attach(prevId, id, off, force)
-  local area = getRoomArea(id)
-  if prevId == id or getRoomArea(prevId) ~= area then
+  if prevId == id or getRoomArea(prevId) ~= getRoomArea(id) then
     return
   end
-  if not force and getRoomUserData(prevId, "el_near_" .. id) == "1" then
+  if not force and getRoomUserData(prevId, "el_near_" .. id) == "2" then
     return
   end
   local px, py, pz = getRoomCoordinates(prevId)
@@ -470,38 +544,9 @@ function M.attach(prevId, id, off, force)
     done = dz == 0 and math.abs(dx) <= 2 and math.abs(dy) <= 2
            and (dx ~= 0 or dy ~= 0)
   end
-  if not done then
-    local move, sign = movable(prevId, id)
-    if not move then
-      return
-    end
-    local used = {}
-    for _, rid in pairs(getAreaRooms(area) or {}) do
-      if not move[rid] then
-        local rx, ry, rz = getRoomCoordinates(rid)
-        used[rx .. ":" .. ry .. ":" .. rz] = true
-      end
-    end
-    for _, c in ipairs(candidates(off)) do
-      local sx, sy, sz = sign * (c[1] - dx), sign * (c[2] - dy), sign * (c[3] - dz)
-      local fits = true
-      for rid in pairs(move) do
-        local rx, ry, rz = getRoomCoordinates(rid)
-        if used[(rx + sx) .. ":" .. (ry + sy) .. ":" .. (rz + sz)] then
-          fits = false
-          break
-        end
-      end
-      if fits then
-        shift(move, sx, sy, sz)
-        done = true
-        break
-      end
-    end
-  end
-  if done then
-    setRoomUserData(prevId, "el_near_" .. id, "1")
-    setRoomUserData(id, "el_near_" .. prevId, "1")
+  if done or place(prevId, id, off) then
+    setRoomUserData(prevId, "el_near_" .. id, "2")
+    setRoomUserData(id, "el_near_" .. prevId, "2")
   end
 end
 
@@ -517,16 +562,17 @@ function M.join(prevId, prevInfo, via, id)
     M.attach(prevId, id)
     return
   end
-  local px, py, pz = getRoomCoordinates(prevId)
-  local x, y, z = getRoomCoordinates(id)
-  local sx, sy, sz = px + dx - x, py + dy - y, pz + dz - z
-  if sx == 0 and sy == 0 and sz == 0 then
+  -- Lage schon durch einen Befehlsweg festgelegt (z.B. mit Abstand aus
+  -- P_MAP_EXITS): der Rueckweg verschiebt nichts mehr
+  if getRoomUserData(prevId, "el_near_" .. id) == "2" then
     return
   end
-  local move, sign = movable(prevId, id)
-  if move then
-    shift(move, sign * sx, sign * sy, sign * sz)
+  local px, py, pz = getRoomCoordinates(prevId)
+  local x, y, z = getRoomCoordinates(id)
+  if px + dx == x and py + dy == y and pz + dz == z then
+    return
   end
+  place(prevId, id, { dx, dy, dz })
 end
 
 -- Weg ueber einen Befehl aus Room.Info ("via"): Mudlet-ID des vorigen
