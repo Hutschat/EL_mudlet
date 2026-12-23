@@ -284,11 +284,39 @@ local function fixedSet()
   return fixed
 end
 
+-- Weicht der Versatz eines Ausgangs vom ueblichen ab (EX_OFFSET im Raum),
+-- wird er am Raum gemerkt, damit tidy() ihn spaeter kennt
+function M.saveOffset(id, info, dir)
+  local short = M.short(dir)
+  local v = short and M.vec[short]
+  if not v then
+    return
+  end
+  local dx, dy, dz = M.offset(info, dir)
+  local key, val = "off_" .. short, ""
+  if dx ~= v[1] or dy ~= v[2] or dz ~= v[3] then
+    val = dx .. "," .. dy .. "," .. dz
+  end
+  if (getRoomUserData(id, key) or "") ~= val then
+    setRoomUserData(id, key, val)
+  end
+end
+
+-- Versatz eines vorhandenen Ausgangs (kurze Richtung), nil wenn keiner
+local function exitVec(id, short)
+  local raw = getRoomUserData(id, "off_" .. short) or ""
+  local x, y, z = raw:match("^(-?%d+),(-?%d+),(-?%d+)$")
+  if x then
+    return { tonumber(x), tonumber(y), tonumber(z) }
+  end
+  return M.vec[short]
+end
+
 -- Nachbarn eines Raums: { {to=id, v={dx,dy,dz} oder nil}, ... }
 local function neighbours(id)
   local list = {}
   for long, to in pairs(getRoomExits(id) or {}) do
-    local v = M.vec[M.long2short[long] or long]
+    local v = exitVec(id, M.long2short[long] or long)
     list[#list + 1] = { to = to, v = v }
   end
   for cmd, to in pairs(getSpecialExitsSwap(id) or {}) do
@@ -366,6 +394,68 @@ function M.join(prevId, prevInfo, via, id)
     local rx, ry, rz = getRoomCoordinates(rid)
     setRoomCoordinates(rid, rx + sign * sx, ry + sign * sy, rz + sign * sz)
   end
+end
+
+-- Raeume zurechtruecken, die neben ihrem Platz liegen, weil dieser beim
+-- ersten Betreten belegt war. Ein Raum rueckt nur auf ein freies Feld, an
+-- dem mehr seiner Ausgaenge genau passen als vorher. Danach sind seine
+-- Nachbarn dran. ids: Liste der Raeume, mit denen begonnen wird.
+function M.tidy(ids)
+  local queue, queued, moves = {}, {}, {}
+  local fixed
+  local function add(id)
+    if not queued[id] and roomExists(id) then
+      queued[id] = true
+      queue[#queue + 1] = id
+    end
+  end
+  for _, id in ipairs(ids) do
+    add(id)
+  end
+  local pos, moved = 1, 0
+  while pos <= #queue do
+    local id = queue[pos]
+    pos = pos + 1
+    queued[id] = nil
+    local area = getRoomArea(id)
+    local x, y, z = getRoomCoordinates(id)
+    -- Plaetze, die sich aus den Nachbarn ergeben, mit Anzahl der Treffer
+    local spots, near = {}, neighbours(id)
+    for _, n in ipairs(near) do
+      if n.v and n.to ~= id and roomExists(n.to)
+         and getRoomArea(n.to) == area then
+        local nx, ny, nz = getRoomCoordinates(n.to)
+        local sx, sy, sz = nx - n.v[1], ny - n.v[2], nz - n.v[3]
+        local key = sx .. ":" .. sy .. ":" .. sz
+        spots[key] = spots[key] or { x = sx, y = sy, z = sz, hits = 0 }
+        spots[key].hits = spots[key].hits + 1
+      end
+    end
+    local here = spots[x .. ":" .. y .. ":" .. z]
+    local best, hits = nil, here and here.hits or 0
+    for _, s in pairs(spots) do
+      if s.hits > hits and free(area, s.x, s.y, s.z) then
+        best, hits = s, s.hits
+      end
+    end
+    -- hoechstens dreimal je Raum, damit widerspruechliche Ausgaenge
+    -- keine Endlosschleife ergeben
+    if best and (moves[id] or 0) < 3 then
+      fixed = fixed or fixedSet()
+      if not fixed[id] then
+        setRoomCoordinates(id, best.x, best.y, best.z)
+        moves[id] = (moves[id] or 0) + 1
+        moved = moved + 1
+        for _, n in ipairs(near) do
+          add(n.to)
+        end
+      end
+    end
+  end
+  if moved > 0 then
+    updateMap()
+  end
+  return moved
 end
 
 -- Einmal die ganze Karte neu anordnen: von der Mittwelt (feste Plaetze)
@@ -546,6 +636,7 @@ function M.update()
 
   -- eigene Ausgaenge verbinden oder als Stummel merken
   for dir, dest in pairs(info.exits or {}) do
+    M.saveOffset(id, info, dir)
     dest = tonumber(dest) or 0
     local target = dest ~= 0 and getRoomIDbyHash(tostring(dest)) or -1
     if target ~= -1 then
@@ -572,6 +663,13 @@ function M.update()
      and tonumber(prevInfo.exits[via]) == 0 then
     M.link(prevId, via, id)
   end
+
+  -- diesen Raum und seine Nachbarn zurechtruecken
+  local around = { id }
+  for _, n in ipairs(neighbours(id)) do
+    around[#around + 1] = n.to
+  end
+  M.tidy(around)
 
   M.savePending()
   M.roomId, M.info = id, info
