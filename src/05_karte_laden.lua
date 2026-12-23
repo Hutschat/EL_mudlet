@@ -83,6 +83,20 @@ function EL.map.relayoutOnce()
   setMapUserData("el_layout_v27", "1")
 end
 
+-- Version 28: einmal alle Raeume zurechtruecken, die beim Anlegen auf ein
+-- Nachbarfeld ausgewichen sind (nach relayoutOnce).
+function EL.map.tidyOnce()
+  if getMapUserData("el_tidy_v28") == "1" then
+    return
+  end
+  local ids = {}
+  for _, id in pairs(getAreaRooms(getAreaTable()[EL.map.area]) or {}) do
+    ids[#ids + 1] = id
+  end
+  EL.map.tidy(ids)
+  setMapUserData("el_tidy_v28", "1")
+end
+
 function EL.map.loadKarte()
   local k = EL.karte
   if not k then
