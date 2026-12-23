@@ -88,7 +88,7 @@ end
 -- Raum daneben. Sonst beginnt ein neuer Teil rechts neben allem, was im
 -- Gebiet schon steht, damit er nicht in einen anderen Teil (z.B. die
 -- Insel) hineingezeichnet wird.
-local function newPartSpot(area, info)
+local function newPartSpot(area, info, from, off)
   for dir, dest in pairs(info.exits or {}) do
     dest = tonumber(dest) or 0
     local nb = dest ~= 0 and getRoomIDbyHash(tostring(dest)) or -1
@@ -100,6 +100,22 @@ local function newPartSpot(area, info)
         return x, y, z
       end
     end
+  end
+  -- ueber einen Befehl gekommen: neben den vorigen Raum
+  if from and getRoomArea(from) == area then
+    local px, py, pz = getRoomCoordinates(from)
+    off = off or { 0, 0, 0 }
+    if off[1] ~= 0 or off[2] ~= 0 or off[3] ~= 0 then
+      local x, y, z = px + off[1], py + off[2], pz + off[3]
+      if free(area, x, y, z) then
+        return x, y, z
+      end
+    end
+    local function unit(n)
+      return n > 0 and 1 or n < 0 and -1 or 0
+    end
+    return findSpot(area, px + off[1], py + off[2], pz + off[3],
+                    unit(off[1]), unit(off[2]), unit(off[3]))
   end
   local maxX
   for _, rid in pairs(getAreaRooms(area) or {}) do
@@ -208,6 +224,14 @@ M.long2short = {
   up = "up", down = "down", ["in"] = "in", out = "out",
 }
 
+-- Gelernte Wege ueber Befehle ("kletter ueber stamm"), die der Server
+-- nicht als Ausgang meldet: { [Befehl] = Versatz "x,y,z" oder "" }
+function M.learned(id)
+  local raw = getRoomUserData(id, "el_via") or ""
+  local ok, t = pcall(yajl.to_value, raw ~= "" and raw or "{}")
+  return (ok and type(t) == "table") and t or {}
+end
+
 -- Ausgaenge entfernen, die der Server fuer diesen Raum nicht mehr meldet
 function M.prune(id, exits)
   local want, wantSpecial = {}, {}
@@ -217,6 +241,14 @@ function M.prune(id, exits)
       want[short] = true
     else
       wantSpecial[dir] = true
+    end
+  end
+  for cmd in pairs(M.learned(id)) do
+    local short = M.short(cmd)
+    if short then
+      want[short] = true
+    else
+      wantSpecial[cmd] = true
     end
   end
   for long in pairs(getRoomExits(id) or {}) do
@@ -351,30 +383,18 @@ local function component(id, block)
   return seen
 end
 
--- Kommt man ueber einen Ausgang in einen Raum, der zu einem anderen,
--- bisher nicht verbundenen Teil der Karte gehoert (z.B. die Startkarte
--- von Erahamn), wird dieser Teil an die richtige Stelle neben den
--- Vorgaenger geschoben, statt ihn mit einer langen Linie zu verbinden.
--- Die Mittwelt bleibt fest, dann rueckt die andere Seite.
-function M.join(prevId, prevInfo, via, id)
-  local dx, dy, dz = M.offset(prevInfo, via)
-  if not dx then
-    return
-  end
-  local px, py, pz = getRoomCoordinates(prevId)
-  local x, y, z = getRoomCoordinates(id)
-  local sx, sy, sz = px + dx - x, py + dy - y, pz + dz - z
-  if sx == 0 and sy == 0 and sz == 0 then
-    return
-  end
-  -- Beide Seiten ohne den Schritt prev <-> id betrachten. Ein Raum, der
-  -- eine Luecke fuellt, ist mit beiden Seiten schon verbunden; zaehlt nur,
-  -- ob es noch einen anderen Weg zwischen ihnen gibt.
+-- Die beiden Seiten eines Schritts prev -> id, ohne diesen Schritt
+-- betrachtet. Liefert die Raeume, die verschoben werden duerfen, und das
+-- Vorzeichen (1: die Seite von id, -1: die Seite von prev). nil, wenn
+-- beide Seiten auch anders verbunden sind oder beide feste Plaetze haben.
+-- Ein Raum, der eine Luecke fuellt, ist mit beiden Seiten schon verbunden;
+-- zaehlt nur, ob es noch einen anderen Weg zwischen ihnen gibt.
+local function movable(prevId, id)
   local part = component(id, prevId)
   local other = component(prevId, id)
   for rid in pairs(part) do
     if other[rid] then
-      return   -- auch anders verbunden, nichts zu schieben
+      return nil
     end
   end
   local fixed = fixedSet()
@@ -387,13 +407,179 @@ function M.join(prevId, prevInfo, via, id)
   end
   for rid in pairs(move) do
     if fixed[rid] then
-      return   -- beide Seiten fest: nicht schieben
+      return nil
     end
   end
+  return move, sign
+end
+
+local function shift(move, sx, sy, sz)
   for rid in pairs(move) do
     local rx, ry, rz = getRoomCoordinates(rid)
-    setRoomCoordinates(rid, rx + sign * sx, ry + sign * sy, rz + sign * sz)
+    setRoomCoordinates(rid, rx + sx, ry + sy, rz + sz)
   end
+end
+
+-- Moegliche Plaetze (Versatz zum Vorgaenger), der beste zuerst: in der
+-- angegebenen Richtung immer weiter weg, ohne Richtung ringsum
+local function candidates(off)
+  local list = {}
+  if off then
+    local function unit(n)
+      return n > 0 and 1 or n < 0 and -1 or 0
+    end
+    for k = 0, 40 do
+      list[#list + 1] = { off[1] + unit(off[1]) * k,
+                          off[2] + unit(off[2]) * k,
+                          off[3] + unit(off[3]) * k }
+    end
+    return list
+  end
+  local around = { {1, -1}, {1, 1}, {-1, -1}, {-1, 1},
+                   {1, 0}, {-1, 0}, {0, -1}, {0, 1} }
+  for k = 1, 40 do
+    for _, v in ipairs(around) do
+      list[#list + 1] = { v[1] * k, v[2] * k, 0 }
+    end
+  end
+  return list
+end
+
+-- Den Teil der Karte mit dem Raum id neben den Raum prev schieben, wenn
+-- der Weg dorthin keine uebliche Richtung hat. off: Versatz {x,y,z} oder
+-- nil, wenn die Lage unbekannt ist. Der Teil kommt auf den naechsten
+-- Platz, an dem er keinen anderen Raum ueberdeckt. Das Paar wird gemerkt,
+-- damit der Rueckweg nicht wieder etwas verschiebt; force (Lage aus
+-- P_MAP_EXITS geaendert) setzt sich darueber hinweg.
+function M.attach(prevId, id, off, force)
+  local area = getRoomArea(id)
+  if prevId == id or getRoomArea(prevId) ~= area then
+    return
+  end
+  if not force and getRoomUserData(prevId, "el_near_" .. id) == "1" then
+    return
+  end
+  local px, py, pz = getRoomCoordinates(prevId)
+  local x, y, z = getRoomCoordinates(id)
+  local dx, dy, dz = x - px, y - py, z - pz
+  local done
+  if off then
+    done = dx == off[1] and dy == off[2] and dz == off[3]
+  else
+    -- schon daneben, aber nicht auf demselben Feld
+    done = dz == 0 and math.abs(dx) <= 2 and math.abs(dy) <= 2
+           and (dx ~= 0 or dy ~= 0)
+  end
+  if not done then
+    local move, sign = movable(prevId, id)
+    if not move then
+      return
+    end
+    local used = {}
+    for _, rid in pairs(getAreaRooms(area) or {}) do
+      if not move[rid] then
+        local rx, ry, rz = getRoomCoordinates(rid)
+        used[rx .. ":" .. ry .. ":" .. rz] = true
+      end
+    end
+    for _, c in ipairs(candidates(off)) do
+      local sx, sy, sz = sign * (c[1] - dx), sign * (c[2] - dy), sign * (c[3] - dz)
+      local fits = true
+      for rid in pairs(move) do
+        local rx, ry, rz = getRoomCoordinates(rid)
+        if used[(rx + sx) .. ":" .. (ry + sy) .. ":" .. (rz + sz)] then
+          fits = false
+          break
+        end
+      end
+      if fits then
+        shift(move, sx, sy, sz)
+        done = true
+        break
+      end
+    end
+  end
+  if done then
+    setRoomUserData(prevId, "el_near_" .. id, "1")
+    setRoomUserData(id, "el_near_" .. prevId, "1")
+  end
+end
+
+-- Kommt man ueber einen Ausgang in einen Raum, der zu einem anderen,
+-- bisher nicht verbundenen Teil der Karte gehoert (z.B. die Startkarte
+-- von Erahamn), wird dieser Teil an die richtige Stelle neben den
+-- Vorgaenger geschoben, statt ihn mit einer langen Linie zu verbinden.
+-- Die Mittwelt bleibt fest, dann rueckt die andere Seite.
+function M.join(prevId, prevInfo, via, id)
+  local dx, dy, dz = M.offset(prevInfo, via)
+  if not dx or (dx == 0 and dy == 0 and dz == 0) then
+    -- Ausgang ohne Richtung ("haus", "raus"): irgendwo daneben
+    M.attach(prevId, id)
+    return
+  end
+  local px, py, pz = getRoomCoordinates(prevId)
+  local x, y, z = getRoomCoordinates(id)
+  local sx, sy, sz = px + dx - x, py + dy - y, pz + dz - z
+  if sx == 0 and sy == 0 and sz == 0 then
+    return
+  end
+  local move, sign = movable(prevId, id)
+  if move then
+    shift(move, sign * sx, sign * sy, sign * sz)
+  end
+end
+
+-- Weg ueber einen Befehl aus Room.Info ("via"): Mudlet-ID des vorigen
+-- Raums und Versatz (nil, wenn die Lage unbekannt ist). nil, wenn der
+-- vorige Raum nicht auf der Karte ist.
+function M.viaFrom(info)
+  local via = info.via
+  if type(via) ~= "table" or type(via.cmd) ~= "string" then
+    return nil
+  end
+  local from = getRoomIDbyHash(tostring(tonumber(via.from) or 0))
+  if from == -1 or not roomExists(from) then
+    return nil
+  end
+  local off
+  if type(via.offset) == "table" then
+    off = { tonumber(via.offset[1]) or 0, tonumber(via.offset[2]) or 0,
+            tonumber(via.offset[3]) or 0 }
+    -- wie in M.offset: "westunten" bleibt auf derselben Etage
+    if off[1] ~= 0 or off[2] ~= 0 then
+      off[3] = 0
+    elseif off[3] == 0 then
+      off = nil
+    end
+  end
+  return from, off
+end
+
+-- Den Weg from -> id ueber einen Befehl eintragen und den neuen Teil der
+-- Karte an die richtige Stelle ruecken
+function M.learnVia(from, id, via, off)
+  local fest = tonumber(via.fest) == 1
+  local known = M.learned(from)
+  local val = off and table.concat(off, ",") or ""
+  -- schon ein anderer Befehl auf demselben Weg bekannt? Der aus
+  -- P_MAP_EXITS ersetzt ihn, sonst bleibt der erste.
+  local special = getSpecialExitsSwap(from) or {}
+  for cmd in pairs(known) do
+    if cmd ~= via.cmd and tonumber(special[cmd]) == id then
+      if not fest then
+        return
+      end
+      removeSpecialExit(from, cmd)
+      known[cmd] = nil
+    end
+  end
+  M.attach(from, id, off, fest and off ~= nil and known[via.cmd] ~= val)
+  M.link(from, via.cmd, id)
+  known[via.cmd] = val
+  setRoomUserData(from, "el_via", yajl.to_string(known))
+  -- Befehle koennen misslingen (Klettern): der Speedwalk nimmt sie nur,
+  -- wenn es keinen anderen Weg gibt
+  pcall(setExitWeight, from, M.short(via.cmd) or via.cmd, 1000)
 end
 
 -- Raeume zurechtruecken, die neben ihrem Platz liegen, weil dieser beim
@@ -592,6 +778,10 @@ function M.update()
   local id = getRoomIDbyHash(hash)
   local prevId, prevInfo = M.roomId, M.info
   local via = cameVia(prevInfo, num)
+  local viaId, viaOff
+  if not via then
+    viaId, viaOff = M.viaFrom(info)
+  end
 
   if id == -1 then
     id = createRoomID()
@@ -612,7 +802,7 @@ function M.update()
       end
       x, y, z = findSpot(area, px, py, pz, dx, dy, dz)
     else
-      x, y, z = newPartSpot(area, info)
+      x, y, z = newPartSpot(area, info, viaId, viaOff)
     end
     setRoomCoordinates(id, x, y, z)
   elseif via and prevId and roomExists(prevId)
@@ -662,6 +852,11 @@ function M.update()
   if prevId and via and prevId ~= id and roomExists(prevId)
      and tonumber(prevInfo.exits[via]) == 0 then
     M.link(prevId, via, id)
+  end
+
+  -- ueber einen Befehl gekommen, der kein Ausgang ist
+  if viaId and viaId ~= id then
+    M.learnVia(viaId, id, info.via, viaOff)
   end
 
   -- diesen Raum und seine Nachbarn zurechtruecken
