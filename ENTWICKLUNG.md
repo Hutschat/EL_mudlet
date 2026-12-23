@@ -37,5 +37,8 @@ Wenn sich Räume oder Ausgänge in EL_mittwelt ändern:
 ## Wege über Befehle
 Kommt man über einen Befehl in einen Raum, der kein sichtbarer Ausgang ist (z. B. „kletter über stamm“), schickt der Server den Weg als `via` in `Room.Info`. Der Mapper trägt ihn als Sonderausgang ein, merkt ihn sich am Raum (`el_via`) und schiebt das neue Gebiet daneben (`M.attach`). Lage und Abstand kann man im Raum mit `P_MAP_EXITS` festlegen (Manpage in EL_mudlib). Der Speedwalk nimmt solche Wege nur, wenn es keinen anderen gibt.
 
+## Inseln
+Gebiete ohne begehbaren Weg (Schiffsreisen) platziert `P_MAP_POS` im Hafenraum der Insel (Manpage in EL_mudlib). Der Server schickt die Lage als `pos` in `Room.Info`, `M.anchor` rückt die Insel an ihren Platz und merkt sich den Bezugsraum (`el_anchors`), damit aneinandergehängte Inseln zusammen verschoben werden.
+
 ## Kartierskill
 Der Server schickt Raumnummer und Ausgänge nur für Räume, die der Spieler mit der EL_Karte kartiert hat. Mittwelt und bis zu zehn Räume einschließlich des eigenen Rassenstartpunkts sind kostenlos kartiert. Mit `autokarte an` (Standard) wird jeder neue Raum beim Betreten automatisch kartiert, mit Skillwurf und Magiepunkten. Bereits in Mudlet gespeicherte Räume werden durch die serverseitige Bereinigung nicht gelöscht.

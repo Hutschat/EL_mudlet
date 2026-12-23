@@ -50,6 +50,14 @@ function M.savePending()
   setMapUserData("el_pending", yajl.to_string(M.pending))
 end
 
+-- Lage von Inseln (P_MAP_POS): anchors["Raum-ID"] = ID des Bezugsraums.
+-- Beide gelten als verbunden, auch wenn kein Ausgang dazwischen liegt.
+function M.loadAnchors()
+  local raw = getMapUserData("el_anchors") or ""
+  local ok, t = pcall(yajl.to_value, raw ~= "" and raw or "{}")
+  return (ok and type(t) == "table") and t or {}
+end
+
 -- Ab Version 20 liegt die ganze Welt in einem Gebiet, damit Uebergaenge
 -- zwischen Regionen (z.B. /d/... -> /gilden/...) ohne Sprung bleiben.
 -- Das Gebiet vom Server (info.area) wird nicht mehr genutzt.
@@ -402,6 +410,15 @@ local function linksWithout(area, a, b)
       end
     end
   end
+  for id, to in pairs(M.loadAnchors()) do
+    id, to = tonumber(id), tonumber(to)
+    if id and to and not (id == a and to == b) and not (id == b and to == a)
+       and roomExists(id) and roomExists(to)
+       and getRoomArea(id) == area and getRoomArea(to) == area then
+      add(id, to)
+      add(to, id)
+    end
+  end
   return links
 end
 
@@ -573,6 +590,39 @@ function M.join(prevId, prevInfo, via, id)
     return
   end
   place(prevId, id, { dx, dy, dz })
+end
+
+-- Lage aus P_MAP_POS (Room.Info "pos"): die Insel mit dem Raum id an ihren
+-- Platz ruecken, gemessen vom ersten Bezugsraum, der auf der Karte ist
+function M.anchor(id, list)
+  local anchors = M.loadAnchors()
+  local key = tostring(id)
+  local to, off
+  for _, p in ipairs(type(list) == "table" and list or {}) do
+    local rid = getRoomIDbyHash(tostring(tonumber(p.num) or 0))
+    if rid ~= -1 and rid ~= id and roomExists(rid)
+       and getRoomArea(rid) == getRoomArea(id)
+       and type(p.offset) == "table" then
+      to = rid
+      off = { tonumber(p.offset[1]) or 0, tonumber(p.offset[2]) or 0,
+              tonumber(p.offset[3]) or 0 }
+      break
+    end
+  end
+  if tonumber(anchors[key]) ~= to then
+    -- zuerst eintragen: ein alter Bezugsraum darf die Insel nicht halten
+    anchors[key] = to
+    setMapUserData("el_anchors",
+                   next(anchors) and yajl.to_string(anchors) or "{}")
+  end
+  if not to then
+    return
+  end
+  local ax, ay, az = getRoomCoordinates(to)
+  local x, y, z = getRoomCoordinates(id)
+  if x - ax ~= off[1] or y - ay ~= off[2] or z - az ~= off[3] then
+    place(to, id, off)
+  end
 end
 
 -- Weg ueber einen Befehl aus Room.Info ("via"): Mudlet-ID des vorigen
@@ -904,6 +954,9 @@ function M.update()
   if viaId and viaId ~= id then
     M.learnVia(viaId, id, info.via, viaOff)
   end
+
+  -- Lage der Insel, wenn der Raum eine angibt
+  M.anchor(id, info.pos)
 
   -- diesen Raum und seine Nachbarn zurechtruecken
   local around = { id }
