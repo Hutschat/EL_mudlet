@@ -618,6 +618,10 @@ function M.anchor(id, list)
   if not to then
     return
   end
+  local offRaw = table.concat(off, ",")
+  if getRoomUserData(id, "el_anchor_off") ~= offRaw then
+    setRoomUserData(id, "el_anchor_off", offRaw)
+  end
   local ax, ay, az = getRoomCoordinates(to)
   local x, y, z = getRoomCoordinates(id)
   if x - ax ~= off[1] or y - ay ~= off[2] or z - az ~= off[3] then
@@ -740,10 +744,50 @@ function M.tidy(ids)
   return moved
 end
 
--- Einmal die ganze Karte neu anordnen: von der Mittwelt (feste Plaetze)
--- aus Raum fuer Raum in Richtung der Ausgaenge. Teile ohne Verbindung
--- kommen rechts daneben. Behebt Karten, die schon aus zwei Teilen mit
--- langen Linien bestehen.
+-- Versatz "x,y,z" aus den Benutzerdaten, nil wenn leer oder 0,0,0
+local function parseVec(raw)
+  local x, y, z = (raw or ""):match("^(-?%d+),(-?%d+),(-?%d+)$")
+  if not x then
+    return nil
+  end
+  x, y, z = tonumber(x), tonumber(y), tonumber(z)
+  if x == 0 and y == 0 and z == 0 then
+    return nil
+  end
+  return { x, y, z }
+end
+
+-- Alle Verbindungen eines Raums fuer relayout(): normale Ausgaenge,
+-- Befehlswege mit dem Abstand aus P_MAP_EXITS (el_via) und Inseln
+-- (P_MAP_POS). v ist nil, wenn der Weg keine Richtung hat ("hinein").
+local function layoutLinks(id)
+  local list = {}
+  local learned = M.learned(id)
+  for _, n in ipairs(neighbours(id)) do
+    list[#list + 1] = n
+  end
+  -- Befehlswege: den gelernten Abstand statt eines Schritts nehmen
+  for cmd, to in pairs(getSpecialExitsSwap(id) or {}) do
+    to = tonumber(to)
+    local v = to and parseVec(learned[cmd])
+    if v then
+      for _, n in ipairs(list) do
+        if n.to == to then
+          n.v = v
+        end
+      end
+    end
+  end
+  return list
+end
+
+-- Die ganze Karte neu anordnen. Von der Mittwelt (feste Plaetze) aus
+-- kommt zuerst jeder Raum genau dorthin, wo ihn die Ausgaenge mit
+-- Richtung hinstellen, auch ueber Abstaende aus P_MAP_EXITS und
+-- P_MAP_POS. Dabei weicht niemand aus, damit sich kein Versatz durch die
+-- ganze Karte zieht. Erst danach kommen Raeume, die nur ueber Wege ohne
+-- Richtung ("hinein", Befehle) erreichbar sind, auf ein freies Feld
+-- daneben. Teile ohne Verbindung kommen rechts neben alles andere.
 function M.relayout()
   local area = areaId()
   local fixed = fixedSet()
@@ -754,39 +798,107 @@ function M.relayout()
     used[key(x, y, z)] = true
     setRoomCoordinates(id, x, y, z)
   end
-  local function spot(x, y, z, v)
-    v = v or { 1, -1, 0 }
+  local function spot(x, y, z)
     for k = 1, 10 do
-      local nx, ny, nz = x + v[1] * k, y + v[2] * k, z + v[3] * k
-      if not used[key(nx, ny, nz)] then
-        return nx, ny, nz
-      end
-    end
-    return x + v[1], y + v[2], z + v[3]
-  end
-  local maxX = 0
-  local function grow(queue)
-    while #queue > 0 do
-      local cur = table.remove(queue, 1)
-      local cx, cy, cz = getRoomCoordinates(cur)
-      if cx > maxX then maxX = cx end
-      for _, n in ipairs(neighbours(cur)) do
-        if roomExists(n.to) and not placed[n.to]
-           and getRoomArea(n.to) == area then
-          local x, y, z = spot(cx, cy, cz, n.v)
-          put(n.to, x, y, z)
-          queue[#queue + 1] = n.to
+      for _, v in ipairs({ { 1, -1 }, { 1, 0 }, { 0, -1 }, { -1, -1 },
+                           { 1, 1 }, { -1, 0 }, { 0, 1 }, { -1, 1 } }) do
+        local nx, ny = x + v[1] * k, y + v[2] * k
+        if not used[key(nx, ny, z)] then
+          return nx, ny, z
         end
       end
+    end
+    return x + 1, y - 1, z
+  end
+
+  -- Verbindungen in beide Richtungen sammeln: links[id] = { {to, v}, ... }
+  local rooms = getAreaRooms(area) or {}
+  local inArea = {}
+  for _, id in pairs(rooms) do
+    inArea[id] = true
+  end
+  local links = {}
+  local function add(a, b, v)
+    links[a] = links[a] or {}
+    table.insert(links[a], { to = b, v = v })
+  end
+  for _, id in pairs(rooms) do
+    for _, n in ipairs(layoutLinks(id)) do
+      if n.to ~= id and inArea[n.to] then
+        local v = n.v
+        if v and v[1] == 0 and v[2] == 0 and v[3] == 0 then
+          v = nil
+        end
+        add(id, n.to, v)
+        add(n.to, id, v and { -v[1], -v[2], -v[3] } or nil)
+      end
+    end
+  end
+  -- Inseln: Abstand wie gemerkt, sonst so, wie sie jetzt liegen
+  for sid, sto in pairs(M.loadAnchors()) do
+    local id, to = tonumber(sid), tonumber(sto)
+    if id and to and inArea[id] and inArea[to] then
+      local v = parseVec(getRoomUserData(id, "el_anchor_off"))
+      if not v then
+        local ax, ay, az = getRoomCoordinates(to)
+        local x, y, z = getRoomCoordinates(id)
+        v = { x - ax, y - ay, z - az }
+      end
+      add(to, id, v)
+      add(id, to, { -v[1], -v[2], -v[3] })
+    end
+  end
+
+  local maxX = 0
+  local function grow(queue)
+    local pos, scan = 1, 1
+    while true do
+      -- zuerst nur Wege mit Richtung, ohne Ausweichen
+      while pos <= #queue do
+        local cur = queue[pos]
+        pos = pos + 1
+        local cx, cy, cz = getRoomCoordinates(cur)
+        if cx > maxX then maxX = cx end
+        for _, n in ipairs(links[cur] or {}) do
+          if n.v and not placed[n.to] then
+            put(n.to, cx + n.v[1], cy + n.v[2], cz + n.v[3])
+            queue[#queue + 1] = n.to
+          end
+        end
+      end
+      -- dann ein Raum hinter einem Weg ohne Richtung, und weiter
+      local nextId
+      for i = scan, #queue do
+        local cur = queue[i]
+        for _, n in ipairs(links[cur] or {}) do
+          if not placed[n.to] then
+            local cx, cy, cz = getRoomCoordinates(cur)
+            put(n.to, spot(cx, cy, cz))
+            nextId = n.to
+            break
+          end
+        end
+        if nextId then
+          break
+        end
+        -- alle Nachbarn liegen: diesen Raum nie wieder durchsehen
+        scan = i + 1
+      end
+      if not nextId then
+        return
+      end
+      queue[#queue + 1] = nextId
     end
   end
   local queue = {}
   for id, r in pairs(fixed) do
-    put(id, r.x, r.y, r.z)
-    queue[#queue + 1] = id
+    if inArea[id] then
+      put(id, r.x, r.y, r.z)
+      queue[#queue + 1] = id
+    end
   end
   grow(queue)
-  for _, id in pairs(getAreaRooms(area) or {}) do
+  for _, id in pairs(rooms) do
     if not placed[id] then
       put(id, maxX + 20, 0, 0)
       maxX = maxX + 20
