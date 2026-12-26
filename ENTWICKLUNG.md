@@ -14,10 +14,12 @@
 - `VERSION`: Paketversion
 
 ## Neue Version
+Aufbau der Nummer ab 34.0.0: `Neues.Erweiterung.Kleines`. Die erste Zahl zählt bei neuen Features hoch, die zweite bei Erweiterungen, die dritte bei kleinen Änderungen und Bugfixes. Die Zahlen dahinter beginnen dann wieder bei 0.
+
 1. `VERSION` hochzählen und `python3 build.py` ausführen.
 2. `Efferdland.mpackage` mit einchecken.
 3. Den Stand als eigenen Branch `paket-v<Version>` pushen
-   (z. B. `git push origin HEAD:refs/heads/paket-v10`). Die Adresse vorher nicht
+   (z. B. `git push origin HEAD:refs/heads/paket-v34.0.0`). Die Adresse vorher nicht
    aufrufen, sonst merkt sich der Zwischenspeicher ein „nicht gefunden“.
 4. In EL_mudlib `EL_MUDLET_VERSION` in `sys/player/gmcp.h` auf denselben Wert setzen,
    erst danach die Mudlib neu laden.
