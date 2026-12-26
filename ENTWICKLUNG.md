@@ -3,7 +3,7 @@
 ## Inhalt
 - `src/*.lua`: Skripte des Pakets, in Namensreihenfolge geladen
   - `00_init.lua`: Grundgerüst, Event-Handler, Reaktion auf `gui aus`
-  - `01_gui.lua`: rechte Spalte mit Balken (LP, MP, Gift) aus `Char.Vitals`
+  - `01_gui.lua`: rechte Spalte mit Balken (LP, MP, Gift) aus `Char.Vitals`, Knöpfe zum Tauschen und Abkoppeln (`G.arrange`); die Wahl liegt in `efferdland_fenster.lua` im Mudlet-Profil
   - `02_chat.lua`: Ebenen-Fenster mit Reitern aus `Comm.Channel.Text`
   - `03_mapper.lua`: Karte aus `Room.Info`, Speedwalk
   - `04_karte.lua`: Anfängergebiet Mittwelt (erzeugt von `tools/karte_mittwelt.py`)
