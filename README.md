@@ -28,6 +28,7 @@ Beim ersten Login mit Mudlet installiert sich das Paket automatisch und hält si
 - **Balken** für Lebenspunkte, Magiepunkte und Gift
 - **Karte**, die sich beim Laufen selbst zeichnet. Mittwelt und bis zu zehn Räume am eigenen Rassenstartpunkt sind von Anfang an kartiert; der Rest wächst mit dem Kartierskill deines Charakters. Die ganze Welt ist eine zusammenhängende Karte, auch Gilden hängen direkt an ihrem Eingang.
 - **Ebenen-Fenster** mit einem Reiter je Ebene, damit kein Gespräch im Spieltext untergeht
+- **Anordnung nach Wunsch**: Mit den Knöpfen über der Karte tauschst du Karte und Ebenen oder koppelst sie in eigene Fenster ab. Mudlet merkt sich deine Wahl.
 - **Raumtypen** wie auf der EL_Karte: k Kneipe (gelb), l Laden (grün), p Post (blau), g Gilde (rot), h Haus (grau), a Transporter-Anleger (türkis). Großbuchstabe = Sehertor (für Seher).
 - **Speedwalk**: Doppelklick auf einen Raum der Karte und dein Charakter läuft hin
 
