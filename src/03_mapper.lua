@@ -362,8 +362,19 @@ end
 -- Nachbarn eines Raums: { {to=id, v={dx,dy,dz} oder nil}, ... }
 local function neighbours(id)
   local list = {}
+  -- P_MAP_EXITS mit einer Richtung als Befehl ("sueden", 24 Felder) steht
+  -- in Mudlet als normaler Ausgang: der gelernte Abstand geht vor
+  local learned = {}
+  for cmd, raw in pairs(M.learned(id)) do
+    local short = M.short(cmd)
+    local x, y, z = tostring(raw):match("^(-?%d+),(-?%d+),(-?%d+)$")
+    if short and x then
+      learned[short] = { tonumber(x), tonumber(y), tonumber(z) }
+    end
+  end
   for long, to in pairs(getRoomExits(id) or {}) do
-    local v = exitVec(id, M.long2short[long] or long)
+    local short = M.long2short[long] or long
+    local v = learned[short] or exitVec(id, short)
     list[#list + 1] = { to = to, v = v }
   end
   for cmd, to in pairs(getSpecialExitsSwap(id) or {}) do
