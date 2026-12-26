@@ -72,15 +72,16 @@ function EL.map.resetAll()
   EL.map.roomId, EL.map.info = nil, nil
 end
 
--- Version 26/27: Karten aus mehreren Teilen mit langen Linien einmal neu
--- anordnen (nach loadKarte, damit die Mittwelt fest steht). V27 noch
--- einmal, weil Luecken (ausgelassene Raeume) bis dahin nicht schlossen.
+-- Version 32: einmal die ganze Karte neu anordnen (nach loadKarte, damit
+-- die Mittwelt fest steht). Zuerst nur ueber Ausgaenge mit Richtung, ohne
+-- Ausweichen, damit sich kein alter Versatz durch die Karte zieht.
+-- (Vorher Version 26/27 mit Ausweichen, Merker el_layout_v27.)
 function EL.map.relayoutOnce()
-  if getMapUserData("el_layout_v27") == "1" then
+  if getMapUserData("el_layout_v32") == "1" then
     return
   end
   EL.map.relayout()
-  setMapUserData("el_layout_v27", "1")
+  setMapUserData("el_layout_v32", "1")
 end
 
 -- Version 28: einmal alle Raeume zurechtruecken, die beim Anlegen auf ein

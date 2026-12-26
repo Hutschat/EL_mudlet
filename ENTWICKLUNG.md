@@ -42,3 +42,6 @@ Gebiete ohne begehbaren Weg (Schiffsreisen) platziert `P_MAP_POS` im Hafenraum d
 
 ## Kartierskill
 Der Server schickt Raumnummer und Ausgänge nur für Räume, die der Spieler mit der EL_Karte kartiert hat. Mittwelt und bis zu zehn Räume einschließlich des eigenen Rassenstartpunkts sind kostenlos kartiert. Mit `autokarte an` (Standard) wird jeder neue Raum beim Betreten automatisch kartiert, mit Skillwurf und Magiepunkten. Bereits in Mudlet gespeicherte Räume werden durch die serverseitige Bereinigung nicht gelöscht.
+
+## Karte neu legen
+`M.relayout()` legt die ganze Karte von der Mittwelt aus neu. Zuerst kommen alle Räume, die über Ausgänge mit Richtung erreichbar sind, genau auf ihren Platz, auch über Abstände aus `P_MAP_EXITS` (`el_via`) und `P_MAP_POS` (`el_anchor_off`). Dabei weicht kein Raum aus, damit sich kein Versatz durch die Karte zieht. Danach kommen Räume hinter Wegen ohne Richtung auf ein freies Feld daneben. Nach einem Update läuft das einmal von selbst (`EL.map.relayoutOnce`, Merker `el_layout_v32`). Wer an der Art des Neulegens etwas ändert, zählt den Merker mit hoch, damit vorhandene Karten noch einmal neu gelegt werden.
