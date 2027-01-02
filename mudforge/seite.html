@@ -1,0 +1,218 @@
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  #app { display: flex; height: 100vh; overflow: hidden; color: #f2ecdc;
+         background: rgb(52,56,92); font: bold 14px sans-serif; }
+  button { font: inherit; cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 2px solid #f0c468; }
+
+  /* Statuszeile */
+  #app[data-art="status"] { align-items: center; gap: 12px; padding: 0 8px;
+                            border-bottom: 3px solid #d8b365; white-space: nowrap; }
+  .wert { display: flex; align-items: center; gap: 6px; }
+  .balken { position: relative; width: 130px; height: 22px; border-radius: 3px;
+            overflow: hidden; text-align: center; line-height: 22px; color: #fff; }
+  .mittel .balken { width: 90px; }
+  .balken.kurz { width: 80px; }
+  .mittel .balken.kurz { width: 56px; }
+  .balken i { position: absolute; inset: 0 auto 0 0; }
+  .balken span { position: relative; }
+  .gold { color: #f0c468; }
+  .grau { color: #a3abba; }
+  .giftig { color: #7fd060; }
+
+  /* Knopfleiste */
+  #app[data-art="knoepfe"] { flex-wrap: wrap; gap: 4px; padding: 4px;
+                             border-top: 3px solid #d8b365; }
+  #app[data-art="knoepfe"] button { flex: 1 1 0; min-width: 62px; max-width: 260px;
+    padding: 2px 4px; overflow: hidden; white-space: nowrap; color: #f2ecdc;
+    background: rgb(84,90,146); border: 1px solid #d8b365; border-radius: 4px; }
+  #app[data-art="knoepfe"] button:hover { background: rgb(122,130,196); }
+
+  /* Ebenen */
+  #app[data-art="ebenen"] { flex-direction: column; background: #000;
+                            font-weight: normal; }
+  #reiter { display: flex; flex-wrap: wrap; flex: none; }
+  #reiter button { flex: 1 1 auto; height: 24px; color: silver;
+                   background: rgb(30,30,40); border: 1px solid grey; }
+  #reiter button[aria-selected="true"] { color: #fff; background: rgb(70,70,110); }
+  #text { flex: 1; overflow-y: auto; padding: 4px 6px; font-family: monospace;
+          white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+  #text .kopf { color: #00b3b3; }
+  #zeile { display: flex; flex: none; height: 28px; }
+  #zeile input { flex: 1; min-width: 0; padding: 0 6px; color: #fff;
+                 background: rgb(20,20,20); border: 1px solid grey; }
+  #zeile button { width: 32px; color: #fff; background: rgb(70,70,110);
+                  border: 1px solid grey; }
+</style>
+<div id="app" data-art="@ART@"></div>
+<script>
+(() => {
+  const app = document.getElementById("app");
+  const sag = (event, data) => mudforge.send(event, data || {});
+
+  // Texte aus dem Spiel nur als Text einsetzen, nie als HTML
+  function el(name, klasse, text) {
+    const e = document.createElement(name);
+    if (klasse) e.className = klasse;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function knopf(text, klick) {
+    const b = el("button", "", text);
+    b.type = "button";
+    b.addEventListener("click", klick);
+    return b;
+  }
+
+  // --- Statuszeile: Stufen der Breite wie im Mudlet-Paket ---
+  let status = null;
+
+  function wert(name, jetzt, max, farbe, grund, kurz) {
+    const w = el("div", "wert");
+    w.append(el("span", status.da ? (name === "Gift" && jetzt > 0 ? "giftig" : "") : "grau", name));
+    const b = el("div", "balken" + (kurz ? " kurz" : ""));
+    b.style.background = grund;
+    if (status.da) {
+      const teil = el("i");
+      teil.style.background = farbe;
+      teil.style.width = Math.max(0, Math.min(1, jetzt / Math.max(max, 1))) * 100 + "%";
+      b.append(teil, el("span", "", jetzt + "/" + max));
+    }
+    w.append(b);
+    return w;
+  }
+
+  function zeichneStatus() {
+    if (!status) return;
+    const s = status, breit = window.innerWidth;
+    app.className = breit < 930 ? "mittel" : "";
+    const ep = el("span");
+    const stufe = (rest) => {
+      if (s.stufe) ep.append(el("span", "gold", s.stufe));
+      if (rest) ep.append((s.stufe ? ", " : "") + rest);
+    };
+    if (breit >= 680) {
+      // unter einem Drittel der LP leuchtet der Balken heller
+      const rot = s.hp * 3 < s.maxhp ? "#e0402f" : "#a63a32";
+      if (s.ep) stufe(breit >= 930 ? s.lang : s.kurz);
+      else if (!s.da) ep.append(el("span", "grau", "Stufe und EP"));
+      app.replaceChildren(wert("LP", s.hp, s.maxhp, rot, "#3a1f1f"),
+        wert("MP", s.sp, s.maxsp, "#3560a8", "#1b2742"),
+        wert("Gift", s.gift, s.maxgift, "#4d8a3a", "#1f2e1d", true), ep);
+    } else if (!s.da) {
+      app.replaceChildren(el("span", "grau", "LP, MP, Gift, EP"));
+    } else if (breit >= 480) {
+      if (s.ep) stufe(s.kurz);
+      app.replaceChildren(el("span", "", `LP ${s.hp} MP ${s.sp} Gift ${s.gift}`), ep);
+    } else {
+      if (s.ep) stufe("");
+      app.replaceChildren(el("span", "",
+        `LP ${s.hp}/${s.maxhp} MP ${s.sp}/${s.maxsp} Gift ${s.gift}`), ep);
+    }
+  }
+
+  // --- Knopfleiste ---
+  let leiste = null;
+
+  function zeichneKnoepfe() {
+    if (!leiste) return;
+    const kurz = window.innerWidth < (leiste.art === "normal" ? 1100 : 360);
+    app.replaceChildren(...leiste.knoepfe.map((k, i) =>
+      knopf(kurz ? k.kurz : k.lang, () => sag("knopf", { art: leiste.art, nr: i + 1 }))));
+  }
+
+  // --- Ebenen ---
+  let reiter, text, eingabe, aktiv = "Alle", zeilen = [], ebenen = [], letzterKopf;
+
+  function baueEbenen() {
+    reiter = el("div");
+    reiter.id = "reiter";
+    reiter.setAttribute("role", "tablist");
+    text = el("div");
+    text.id = "text";
+    text.setAttribute("role", "log");
+    const unten = el("form");
+    unten.id = "zeile";
+    eingabe = el("input");
+    eingabe.autocomplete = "off";
+    eingabe.setAttribute("aria-label", "Text an die Ebene");
+    unten.append(eingabe, knopf("A-", () => sag("schrift", { schritt: -1 })),
+      knopf("A+", () => sag("schrift", { schritt: 1 })));
+    unten.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const wort = eingabe.value.trim();
+      if (!wort) return;
+      // Im Reiter "Alle" muss die Ebene dabeistehen, wie im Spiel
+      if (aktiv === "Alle" && !wort.startsWith("-")) {
+        anhaengen({ text: "Bitte gib die Ebene an, z.B. -allgemein Hallo" });
+        return;
+      }
+      sag("ebene", { ebene: aktiv, text: wort });
+      eingabe.value = "";
+    });
+    app.append(reiter, text, unten);
+  }
+
+  // Der Kopf erscheint nur, wenn er sich gegenueber der vorigen Zeile aendert
+  function anhaengen(z) {
+    const ganzUnten = text.scrollHeight - text.scrollTop - text.clientHeight < 30;
+    if (z.kopf && z.kopf !== letzterKopf) text.append(el("div", "kopf", z.kopf));
+    letzterKopf = z.kopf;
+    text.append(el("div", "", z.text));
+    if (ganzUnten) text.scrollTop = text.scrollHeight;
+  }
+
+  function zeichneReiter() {
+    reiter.replaceChildren(...["Alle", ...ebenen].map((name) => {
+      const b = knopf(name, () => { aktiv = name; zeichneReiter(); zeichneText(); });
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", name === aktiv);
+      return b;
+    }));
+    eingabe.placeholder = aktiv === "Alle" ? "-ebene Text" : "Text an " + aktiv;
+  }
+
+  function zeichneText() {
+    text.replaceChildren();
+    letzterKopf = undefined;
+    for (const z of zeilen) if (aktiv === "Alle" || z.ebene === aktiv) anhaengen(z);
+    text.scrollTop = text.scrollHeight;
+  }
+
+  function merkeEbene(name) {
+    if (ebenen.includes(name)) return;
+    ebenen.push(name);
+    zeichneReiter();
+  }
+
+  // --- Nachrichten vom Plugin ---
+  const hoere = {
+    status(m) { status = m; zeichneStatus(); },
+    knoepfe(m) { leiste = m; zeichneKnoepfe(); },
+    schrift(m) { text.style.fontSize = m.px + "px"; },
+    alles(m) {
+      zeilen = m.zeilen || [];
+      ebenen = [...new Set(zeilen.map((z) => z.ebene))];
+      if (!ebenen.includes(aktiv)) aktiv = "Alle";
+      zeichneReiter();
+      zeichneText();
+    },
+    zeile(m) {
+      zeilen.push(m.zeile);
+      if (zeilen.length > 300) zeilen.shift();
+      merkeEbene(m.zeile.ebene);
+      if (aktiv === "Alle" || m.zeile.ebene === aktiv) anhaengen(m.zeile);
+      while (text.childElementCount > 700) text.firstElementChild.remove();
+    },
+  };
+
+  if (app.dataset.art === "ebenen") baueEbenen();
+  window.addEventListener("resize", () => { zeichneStatus(); zeichneKnoepfe(); });
+  mudforge.onMessage((roh) => {
+    const m = JSON.parse(roh);
+    if (Object.hasOwn(hoere, m.t)) hoere[m.t](m);
+  });
+  sag("ready");
+})();
+</script>

@@ -1,92 +1,102 @@
-local widgets, handlers, commands, stored = {}, {}, {}, {}
+local fenster, handlers, timers, gespeichert = {}, {}, {}, {}
+local stored, befehle, gmcp = {}, {}, {}
+
+-- Nachrichten bleiben Lua-Tabellen, damit der Test sie direkt lesen kann
+json = { encode = function(value) return value end }
 
 function createWidget(config)
-  local id = #widgets + 1
-  widgets[id] = { config = config, lines = {} }
-  return id
+  fenster[config.name] = { config = config, post = {} }
+  return config.name
 end
 
-function textWidgetClear(id)
-  widgets[id].lines = {}
-end
-
-function textWidgetAddLine(id, text)
-  table.insert(widgets[id].lines, text)
-end
-
-function textWidgetSetSelectable(id, value)
-  widgets[id].selectable = value
+function registerWidgetEvent(id, event, callback)
+  assert(event == "luamsg")
+  fenster[id].sag = function(name, data)
+    callback({ event = name, data = data })
+  end
 end
 
 function setWidgetProperty(id, name, value)
-  widgets[id].config[name] = value
+  fenster[id][name] = value
 end
 
-function onGMCPUpdate(name, callback)
-  handlers[name] = callback
+function sendWidgetMessage(id, nachricht)
+  table.insert(fenster[id].post, nachricht)
 end
 
-function registerCommand(name, callback)
-  commands[name] = callback
+function onGMCPUpdate(name, callback) handlers[name] = callback end
+function getGMCPData(name) return stored[name] end
+function addTimer(ms, callback, again)
+  timers[#timers + 1] = { ms = ms, callback = callback, again = again }
 end
+function saveTable(name, data) gespeichert[name] = data end
+function loadTable(name) return gespeichert[name] end
+function sendDirect(text) befehle[#befehle + 1] = text end
+function sendGMCP(text) gmcp[#gmcp + 1] = text end
 
-function getGMCPData(name)
-  return stored[name]
-end
-
-local function contains(id, expected)
-  for _, line in ipairs(widgets[id].lines) do
-    if line:find(expected, 1, true) then return true end
-  end
-  return false
+local function letzte(name)
+  return fenster[name].post[#fenster[name].post]
 end
 
 stored["Char.Vitals"] = { hp = "45", maxhp = "90", sp = 3, maxsp = 10 }
 dofile("mudforge/efferdland.lua")
 init()
-assert(contains(1, "LP 45/90"))
-assert(contains(1, "MP 3/10"))
-assert(contains(1, "Gift ?/?"))
-assert(widgets[2].selectable)
+assert(#fenster.status.post == 0)   -- vor "ready" geht nichts hinaus
+for _, name in ipairs({ "status", "knoepfe", "ebenen" }) do
+  fenster[name].sag("ready")
+end
 
+-- Statuszeile
+assert(letzte("status").hp == 45 and letzte("status").maxhp == 90)
 handlers["Char.Vitals"]({ Char = { Vitals = { hp = 8, poison = 2, maxpoison = 5 } } })
-assert(contains(1, "LP 8/?"))
-assert(contains(1, "Gift 2/5"))
+assert(letzte("status").hp == 8 and letzte("status").gift == 2)
 handlers["EL.char.exp"]({ EL = { char = { exp = { ep = 80, bis = 100, stufe = 4 } } } })
-assert(contains(1, "Stufe 4, EP 80, noch 20"))
-handlers["EL.char.exp"]({ exp = { ep = 110, bis = 100, aufstieg = 5 } })
-assert(contains(1, "Aufstieg bis Stufe 5 möglich"))
-handlers["EL.char.exp"]({ max = 1 })
-assert(contains(1, "höchste Stufe"))
-handlers["EL.char.exp"]({ ep = 5, bis = 10 })
-assert(not contains(1, "höchste Stufe"))
+assert(letzte("status").stufe == "Stufe 4")
+assert(letzte("status").lang == "EP 80, noch 20 bis Stufe 5")
+handlers["EL.char.exp"]({ ep = 110, bis = 100, stufe = 4, aufstieg = 5 })
+assert(letzte("status").lang == "EP 110, Aufstieg bis Stufe 5 möglich")
+handlers["EL.char.exp"]({ ep = 110, stufe = 4, max = 1 })
+assert(letzte("status").lang == "EP 110, höchste Stufe")
 
+-- Knopfleiste
+assert(#letzte("knoepfe").knoepfe == 10)
+fenster.knoepfe.sag("knopf", { art = "normal", nr = 1 })
+assert(befehle[#befehle] == "info")
+timers[#timers].callback()
+assert(gmcp[#gmcp] == "EL.eingabe")
+handlers["EL.eingabe"]({ art = "editor", abbruch = "~q", fertig = "**" })
+assert(letzte("knoepfe").art == "editor")
+fenster.knoepfe.sag("knopf", { art = "normal", nr = 1 })
+assert(#befehle == 1)               -- veralteter Klick
+fenster.knoepfe.sag("knopf", { art = "editor", nr = 2 })
+assert(#befehle == 1 and letzte("knoepfe").art == "verwerfen")
+handlers["EL.eingabe"]({ art = "editor", abbruch = "~q", fertig = "**" })
+assert(letzte("knoepfe").art == "verwerfen")
+fenster.knoepfe.sag("knopf", { art = "verwerfen", nr = 1 })
+assert(befehle[#befehle] == "~q")
+handlers["EL.eingabe"]({ art = "normal" })
+assert(letzte("knoepfe").art == "normal")
+
+-- Ebenen
 local chat = handlers["Comm.Channel.Text"]
 chat({ channel = "allgemein", name = "Allgemein", talker = "Ada",
        text = "Original", message = "Hallo", zeit = 1 })
-chat({ Comm = { Channel = { Text = { channel = "gilde", text = "Gildenmeldung" } } } })
-assert(#widgets[2].lines == 2)
-assert(contains(2, "[Allgemein:Ada]"))
-assert(contains(2, "Hallo"))
-commands.elebene({ "GILDE" })
-assert(#widgets[2].lines == 1 and contains(2, "Gildenmeldung"))
-chat({ channel = "allgemein", text = "Unsichtbar" })
-assert(#widgets[2].lines == 1)
-commands.elebene({ "alle" })
-assert(#widgets[2].lines == 3 and contains(2, "Unsichtbar"))
-chat({ channel = "gilde" })
-assert(#widgets[2].lines == 3)
-
+assert(letzte("ebenen").zeile.text == "Hallo")
+assert(letzte("ebenen").zeile.kopf:find("[Allgemein:Ada]", 1, true))
+fenster.ebenen.sag("ebene", { ebene = "allgemein", text = "Hallo" })
+assert(befehle[#befehle] == "-allgemein Hallo")
+fenster.ebenen.sag("ebene", { ebene = "allgemein", text = ":lacht" })
+assert(befehle[#befehle] == "-allgemein:lacht")
+fenster.ebenen.sag("schrift", { schritt = 1 })
+assert(gespeichert.einstellungen.schrift == 15)
 for i = 1, 301 do
   chat({ channel = "gilde", text = "Meldung " .. i })
 end
-assert(#widgets[2].lines == 300)
-assert(not contains(2, "Unsichtbar"))
-assert(contains(2, "Meldung 301"))
+fenster.ebenen.sag("ready")
+assert(#letzte("ebenen").zeilen == 300)
 
 onDisconnect()
-assert(contains(1, "LP ?/?"))
+assert(letzte("status").da == false)
 onConnect()
-assert(#widgets[2].lines == 0)
-assert(contains(1, "Stufe und EP ?"))
+assert(letzte("ebenen").zeilen == nil)
 print("MudForge-Tests erfolgreich")

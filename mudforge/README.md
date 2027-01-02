@@ -1,38 +1,50 @@
 # Efferdland für MudForge
 
-Das Plugin ergänzt MudForge um zwei verschiebbare Fenster:
+Das Paket gibt [MudForge](https://mudforge.org) eine Oberfläche wie das
+Mudlet-Paket:
 
-- **Status:** Lebenspunkte, Magiepunkte, Gift, Stufe und Erfahrungspunkte.
-- **Ebenen:** die letzten 300 Ebenenmeldungen aus `Comm.Channel.Text`.
-
-Die Daten kommen per GMCP vom Spiel. Das Plugin verändert weder die
-Spielausgabe noch sendet es selbst Befehle. Es enthält noch keine Karte und
-ersetzt nicht das vollständige Mudlet-Paket.
+- **Statuszeile** über dem Text: Balken für Lebenspunkte, Magiepunkte und
+  Gift, dazu Stufe und Erfahrungspunkte.
+- **Knopfleiste** unter dem Text: dieselben Knöpfe wie in Mudlet. Beim
+  Blättern und im Editor von Post und Zeitung stehen dort nur die passenden.
+- **Ebenen** rechts unten: ein Reiter je Ebene, Eingabezeile und Knöpfe für die
+  Schriftgröße (A-, A+). Im Reiter einer Ebene geht der Text auf diese Ebene,
+  im Reiter „Alle“ gibst du sie an (`-allgemein Hallo`). Gemerkt werden die
+  letzten 300 Meldungen der aktuellen Verbindung.
+- **Karte** rechts oben: die eigene Karte von MudForge. Das Spiel schickt ihr
+  englische Richtungen. Steigungen zählen wie die normale Richtung,
+  `nordwestoben` also wie `nw`.
 
 ## Installation
 
-**Noch nicht freigeschaltet:** EL_mudlib muss das Paket beim Login anbieten.
-MudForge fragt dann, ob es installiert werden soll. Eine Installation ohne
-Zustimmung ist nicht vorgesehen.
+Verbindung: `efferdland.de`, Port `31415`; für TLS Port `31416`. Beim Login
+bietet das Spiel das Paket an, und MudForge fragt, ob es installiert werden
+soll. Das Paket bringt eine eigene Anordnung der Fenster mit. Deine bisherige
+stellt MudForge beim Deinstallieren wieder her. Nach einem Update MudForge neu
+starten oder die Seite im Browser neu laden.
 
-Verbindung: `efferdland.de`, Port `31415`; für TLS Port `31416` verwenden.
-GMCP muss für die Verbindung aktiviert sein. Die Fenster lassen sich in
-MudForge verschieben und in der Größe ändern.
+## Unterschiede zu Mudlet
 
-## Ebenen
+- Die Karte zeichnet MudForge selbst. Den Versatz von Sonderwegen und die Lage
+  von Inseln wertet sie nicht aus, und die Buchstaben für Kneipe, Laden usw.
+  fehlen.
+- `u` heißt im Spiel „unten“, in MudForge „oben“. Hat ein Raum beide Ausgänge,
+  gilt `u` als „unten“.
+- MudForge sagt dem Paket nicht, wann du etwas eingibst. Die Knopfleiste fragt
+  deshalb alle zwei Sekunden beim Spiel nach und wechselt etwas verzögert.
 
-Standardmäßig zeigt das Fenster alle Ebenen. Mit `/elebene allgemein` wird
-beispielsweise nur die Ebene `allgemein` angezeigt; `/elebene alle` hebt den
-Filter auf. Der Filter verwendet den Ebenennamen aus GMCP. Zum Schreiben
-weiterhin die normale Eingabezeile des Spiels verwenden, etwa
-`-allgemein Hallo`.
+## Aufbau
 
-Die Meldungen bleiben nur während der aktuellen Verbindung im Speicher.
-Bei einer neuen Verbindung wird das Protokoll geleert; eine Speicherung oder
-eigene Reiter und Eingabezeile wie in Mudlet gibt es noch nicht.
+`efferdland.lua` ist das Plugin, `seite.html` zeichnet die drei Fenster.
+`build.py` setzt die Seite in das Plugin ein und legt die Anordnung
+(`layout.json`) dazu.
 
-MudForge-API: [GMCP](https://docs.mudvault.org/api-reference/protocol-functions/)
-und [Widgets](https://docs.mudvault.org/api-reference/widget-functions/).
+MudForge-Doku: [GMCP](https://docs.mudvault.org/api-reference/protocol-functions/),
+[Widgets](https://docs.mudvault.org/api-reference/widget-functions/),
+[Paketformat](https://mudforge.org/docs/client-package-spec.md). Was dort fehlt
+(HTML-Fenster, `sendGMCP`, `layout.json`), ist dem
+[Paket von StickMUD](https://github.com/StickMUD/StickMUDMudForgeGUI)
+abgeschaut.
 
 ## Paket veröffentlichen
 
@@ -43,10 +55,5 @@ Die folgenden Befehle als normaler Benutzer im Repository ausführen:
 3. Beide Dateien mit den Quellen veröffentlichen und denselben Stand als
    Branch `paket-mudforge-v<Version>` pushen, bevor die Paket-URL aufgerufen
    wird. Die Version nicht nachträglich überschreiben.
-4. In EL_mudlib das Angebot aus `offer.json` bei MudForge-Verbindungen als
-   GMCP `Client.Package` senden. `sha256` muss zum veröffentlichten Paket
-   passen; `Client.GUI` und das Mudlet-Paket bleiben Mudlet vorbehalten.
-   Die Serveranpassung ist in diesem Repository nicht enthalten.
-
-Das Paketformat und das Angebot orientieren sich am
-[MudForge-Paket von StickMUD](https://github.com/StickMUD/StickMUDMudForgeGUI).
+4. In EL_mudlib in `mudlib/secure/misc/mudforge.c` Version und `sha256` aus
+   `offer.json` eintragen.
