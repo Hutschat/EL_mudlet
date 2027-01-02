@@ -1,8 +1,8 @@
 {
   "client": "MudForge",
   "name": "Efferdland",
-  "version": "1.0.0",
-  "url": "https://raw.githubusercontent.com/Efferdland/EL_clients/paket-mudforge-v1.0.0/mudforge/Efferdland.mfp",
-  "sha256": "366490bbfe34ba6a4ed2b39f8fd77d8431bdcf5b3d289a816d9609ce17d23625",
-  "description": "Status und Ebenen fuer Efferdland"
+  "version": "1.1.0",
+  "url": "https://raw.githubusercontent.com/Efferdland/EL_clients/paket-mudforge-v1.1.0/mudforge/Efferdland.mfp",
+  "sha256": "f89f89d82b53dfb6f29b11445ec5c70eefc9fb12f37115df13e3df39ef3b4c88",
+  "description": "Status, Knopfleiste und Ebenen fuer Efferdland"
 }
