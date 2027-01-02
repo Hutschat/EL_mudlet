@@ -1,5 +1,5 @@
 -- Erzeugt von tools/karte_mittwelt.py, nicht von Hand aendern.
--- Anfaengergebiet Mittwelt: Park, Waeldchen, Entenweiler, Weizenfeld.
+-- Anfaengergebiet Mittwelt: Park, Waeldchen, Entenweiler, Weizenfeld, Vogthaus.
 EL.karte = {
   area = "Mittwelt",
   rooms = {
@@ -18,7 +18,7 @@ EL.karte = {
     { num = 19497730, name = "Ein Feldweg in Mittwelt", x = 6, y = -2, z = 0, exits = { ["osten"] = 145893684, ["westen"] = 122862520 } }, -- entenweiler/room/[+06-02+00:O]
     { num = 145893684, name = "Ein Feldweg in Mittwelt", x = 7, y = -2, z = 0, exits = { ["nordosten"] = 139566894, ["westen"] = 19497730 } }, -- entenweiler/room/[+07-02+00:O]
     { num = 7011963, name = "Bruecke ueber den Entenbach", x = -1, y = 0, z = 0, exits = { ["osten"] = 80683218, ["westen"] = 184501319 } }, -- entenweiler/room/[-01+00+00:O]
-    { num = 184501319, name = "Ein Weg durch Entenweiler", x = -2, y = 0, z = 0, exits = { ["osten"] = 7011963, ["sueden"] = 44228674, ["suedwesten"] = 166506379 } }, -- entenweiler/room/[-02+00+00:O]
+    { num = 184501319, name = "Ein Weg durch Entenweiler", x = -2, y = 0, z = 0, exits = { ["norden"] = 234542338, ["osten"] = 7011963, ["sueden"] = 44228674, ["suedwesten"] = 166506379 } }, -- entenweiler/room/[-02+00+00:O]
     { num = 44228674, name = "Ein Trampelpfad", x = -2, y = -1, z = 0, exits = { ["norden"] = 184501319, ["sueden"] = 226783026 } }, -- entenweiler/room/[-02-01+00:O]
     { num = 226783026, name = "Auf der Kuhwiese", x = -2, y = -2, z = 0, exits = { ["norden"] = 44228674, ["sueden"] = 232252608 } }, -- entenweiler/room/[-02-02+00:O]
     { num = 232252608, name = "Wiese am Bach", x = -2, y = -3, z = 0, exits = { ["norden"] = 226783026, ["suedwesten"] = 73146333 } }, -- entenweiler/room/[-02-03+00:O]
@@ -52,6 +52,15 @@ EL.karte = {
     { num = 242391086, name = "In einem Laden", x = 6, y = 0, z = 0, exits = { ["osten"] = 134728879, ["westen"] = 94547348 } }, -- park/room/park_09
     { num = 134728879, name = "Die Park-Post", x = 7, y = 0, z = 0, exits = { ["osten"] = 230409055, ["westen"] = 242391086 } }, -- park/room/park_10
     { num = 230409055, name = "Ein Kassenraum", x = 8, y = 0, z = 0, exits = { ["sueden"] = 139566894, ["westen"] = 134728879 } }, -- park/room/park_11
+    { num = 128210621, name = "Die Küche des Vogthauses", x = -1, y = 4, z = 0, exits = { ["westen"] = 221350473 } }, -- vogtei/room/[-01+04+00:I]
+    { num = 234542338, name = "Ein Weg am Ententeich", x = -2, y = 1, z = 0, exits = { ["norden"] = 37738698, ["sueden"] = 184501319 } }, -- vogtei/room/[-02+01+00:O]
+    { num = 37738698, name = "Unter den Weiden", x = -2, y = 2, z = 0, exits = { ["norden"] = 70749488, ["sueden"] = 234542338 } }, -- vogtei/room/[-02+02+00:O]
+    { num = 70749488, name = "Vor dem Vogthaus", x = -2, y = 3, z = 0, exits = { ["norden"] = 221350473, ["sueden"] = 37738698 } }, -- vogtei/room/[-02+03+00:O]
+    { num = 221350473, name = "In der Diele des Vogthauses", x = -2, y = 4, z = 0, exits = { ["norden"] = 108183742, ["oben"] = 54817483, ["osten"] = 128210621, ["sueden"] = 70749488, ["unten"] = 220582239, ["westen"] = 95119360 } }, -- vogtei/room/[-02+04+00:I]
+    { num = 54817483, name = "Die Schlafkammer des Vogts", x = -2, y = 4, z = 1, exits = { ["unten"] = 221350473 } }, -- vogtei/room/[-02+04+01:I]
+    { num = 220582239, name = "Im Keller des Vogthauses", x = -2, y = 4, z = -1, exits = { ["oben"] = 221350473 } }, -- vogtei/room/[-02+04-01:I]
+    { num = 108183742, name = "Die Wohnstube des Vogts", x = -2, y = 5, z = 0, exits = { ["sueden"] = 221350473 } }, -- vogtei/room/[-02+05+00:I]
+    { num = 95119360, name = "Die Amtsstube des Vogts", x = -3, y = 4, z = 0, exits = { ["osten"] = 221350473 } }, -- vogtei/room/[-03+04+00:I]
     { num = 139566894, name = "Auf einer Wiese", x = 8, y = -1, z = 0, exits = { ["norden"] = 230409055, ["osten"] = 179090021, ["suedwesten"] = 145893684 } }, -- waeldchen/room/[+08-01+00:O]
     { num = 179090021, name = "Ein Waldweg", x = 9, y = -1, z = 0, exits = { ["suedosten"] = 106392582, ["westen"] = 139566894 } }, -- waeldchen/room/[+09-01+00:O]
     { num = 106392582, name = "Ein Waldweg", x = 10, y = -2, z = 0, exits = { ["nordwesten"] = 179090021, ["osten"] = 150446605 } }, -- waeldchen/room/[+10-02+00:O]
