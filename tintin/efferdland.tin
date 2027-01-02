@@ -1,0 +1,933 @@
+#NOP efferdland.tin Anfang
+#NOP Erzeugt von build.py, hier nichts ändern.
+#VARIABLE {el_version} {1.0.0}
+
+#config {charset} {UTF-8}
+#config {mouse} {on}
+
+#VARIABLE {w_da} {0}
+#VARIABLE {w_vorab} {1}
+#VARIABLE {w_kartean} {1}
+#VARIABLE {w_ansicht} {}
+#VARIABLE {w_rechts} {0}
+#VARIABLE {w_kzeilen} {0}
+#VARIABLE {w_oben} {0}
+#VARIABLE {w_ebzeile} {0}
+#VARIABLE {w_letzte} {}
+#VARIABLE {w_letzter} {}
+#VARIABLE {w_n} {1000}
+#VARIABLE {w_alt} {1001}
+#VARIABLE {w_sicht} {0}
+#VARIABLE {w_unten} {0}
+#VARIABLE {w_gemeldet} {0}
+#VARIABLE {w_werte} {0}
+#VARIABLE {w_epda} {0}
+#VARIABLE {w_eplang} {}
+#VARIABLE {w_epkurz} {}
+#VARIABLE {w_epstufe} {}
+#VARIABLE {w_karte} {{an}{0}}
+#VARIABLE {w_modus} {normal}
+#VARIABLE {w_eingabe} {{art}{normal}}
+
+#ALIAS {w_balken}
+{
+  #variable {w_voll} {0};
+  #if {%3 > 0}
+  {
+    #math {w_voll} {(%6 * %2) / %3}
+  };
+  #if {$w_voll < 0}
+  {
+    #variable {w_voll} {0}
+  };
+  #if {$w_voll > %6}
+  {
+    #variable {w_voll} {%6}
+  };
+  #if {$w_voll == 0 && %2 > 0}
+  {
+    #variable {w_voll} {1}
+  };
+  #format {w_text} {%s/%s} {%2} {%3};
+  #format {w_laenge} {%L} {$w_text};
+  #math {w_rand} {(%6 - $w_laenge) / 2};
+  #if {$w_rand < 0}
+  {
+    #variable {w_rand} {0}
+  };
+  #format {w_text} {%+${w_rand}s%s} {} {$w_text};
+  #format {w_text} {%-%6s} {$w_text};
+  #format {w_text} {%.%6s} {$w_text};
+  #math {w_ende} {%1 + %6 - 1};
+  #draw TILE 1 %1 1 $w_ende {<%5><Fffffff>$w_text};
+  #if {$w_voll > 0}
+  {
+    #format {w_text} {%.${w_voll}s} {$w_text};
+    #math {w_ende} {%1 + $w_voll - 1};
+    #draw TILE 1 %1 1 $w_ende {<%4><Fffffff>$w_text}
+  }
+}
+
+#ALIAS {w_ep_text}
+{
+  #variable {w_eplang} {};
+  #variable {w_epkurz} {};
+  #variable {w_epstufe} {};
+  #if {$w_epda == 1}
+  {
+    #variable {w_epstufe} {Stufe $w_erf[stufe]};
+    #math {w_rest} {$w_erf[bis] - $w_erf[ep]};
+    #math {w_naechste} {$w_erf[stufe] + 1};
+    #if {"$w_erf[max]" == "1"}
+    {
+      #variable {w_epkurz} {Stufe $w_erf[stufe], EP $w_erf[ep]};
+      #variable {w_eplang} {$w_epkurz, höchste Stufe}
+    };
+    #elseif {$w_rest > 0}
+    {
+      #variable {w_epkurz} {Stufe $w_erf[stufe], EP $w_erf[ep], noch $w_rest};
+      #variable {w_eplang} {$w_epkurz bis Stufe $w_naechste}
+    };
+    #else
+    {
+      #variable {w_epkurz} {Stufe $w_erf[stufe], EP $w_erf[ep]};
+      #variable {w_eplang} {$w_epkurz, Punkte reichen};
+      #regexp {$w_erf[aufstieg]} {^{[1-9][0-9]*}$}
+      {
+        #variable {w_eplang} {$w_epkurz, Aufstieg bis Stufe $w_erf[aufstieg] möglich};
+        #variable {w_epkurz} {$w_epkurz, bis Stufe $w_erf[aufstieg]}
+      }
+    }
+  }
+}
+
+#ALIAS {w_ep_zeichnen}
+{
+  #math {w_platzda} {$w_breite - %1 + 1};
+  #format {w_text} {%.${w_platzda}s} {%2};
+  #draw TILE 1 %1 1 -1 {<Fd9d3c3>$w_text};
+  #if {$w_epda == 1}
+  {
+    #format {w_laenge} {%L} {$w_epstufe};
+    #math {w_ende} {%1 + $w_laenge - 1};
+    #draw TILE 1 %1 1 $w_ende {<Fd8b365>$w_epstufe}
+  }
+}
+
+#ALIAS {w_leerbalken}
+{
+  #format {w_text} {%-%2s} {};
+  #math {w_ende} {%1 + %2 - 1};
+  #draw TILE 1 %1 1 $w_ende {<B262b36>$w_text}
+}
+
+#ALIAS {w_werte_platzhalter}
+{
+  #screen {get} {cols} {w_breite};
+  #if {$w_breite >= 110}
+  {
+    #draw TILE 1 1 1 4 {<F5d6470> LP};
+    w_leerbalken {5} {17};
+    #draw TILE 1 22 1 26 {<F5d6470>  MP};
+    w_leerbalken {27} {17};
+    #draw TILE 1 44 1 50 {<F5d6470>  Gift};
+    w_leerbalken {51} {9};
+    #draw TILE 1 60 1 -1 {<F5d6470>  Stufe und EP}
+  };
+  #elseif {$w_breite >= 80}
+  {
+    #draw TILE 1 1 1 4 {<F5d6470> LP};
+    w_leerbalken {5} {11};
+    #draw TILE 1 16 1 20 {<F5d6470>  MP};
+    w_leerbalken {21} {11};
+    #draw TILE 1 32 1 38 {<F5d6470>  Gift};
+    w_leerbalken {39} {7};
+    #draw TILE 1 46 1 -1 {<F5d6470>  Stufe und EP}
+  };
+  #else
+  {
+    #draw TILE 1 1 1 -1 {<F5d6470>LP, MP, Gift, EP}
+  }
+}
+
+#ALIAS {w_werte_zeichnen}
+{
+  #if {$w_werte == 1}
+  {
+    #screen {get} {cols} {w_breite};
+    #variable {w_lpfarbe} {Ba63a32};
+    #if {($w_vitals[hp] * 3) < $w_vitals[maxhp]}
+    {
+      #variable {w_lpfarbe} {Be0402f}
+    };
+    #variable {w_giftfarbe} {Fd9d3c3};
+    #if {$w_vitals[poison] > 0}
+    {
+      #variable {w_giftfarbe} {F7fd060}
+    };
+    w_ep_text;
+    #if {$w_breite >= 110}
+    {
+      #draw TILE 1 1 1 4 {<Fd9d3c3> LP};
+      w_balken {5} {$w_vitals[hp]} {$w_vitals[maxhp]} {$w_lpfarbe} {B3a1f1f} {17};
+      #draw TILE 1 22 1 26 {<Fd9d3c3>  MP};
+      w_balken {27} {$w_vitals[sp]} {$w_vitals[maxsp]} {B3560a8} {B1b2742} {17};
+      #draw TILE 1 44 1 50 {<$w_giftfarbe>  Gift};
+      w_balken {51} {$w_vitals[poison]} {$w_vitals[maxpoison]} {B4d8a3a} {B1f2e1d} {9};
+      #draw TILE 1 60 1 61 { };
+      w_ep_zeichnen {62} {$w_eplang}
+    };
+    #elseif {$w_breite >= 80}
+    {
+      #draw TILE 1 1 1 4 {<Fd9d3c3> LP};
+      w_balken {5} {$w_vitals[hp]} {$w_vitals[maxhp]} {$w_lpfarbe} {B3a1f1f} {11};
+      #draw TILE 1 16 1 20 {<Fd9d3c3>  MP};
+      w_balken {21} {$w_vitals[sp]} {$w_vitals[maxsp]} {B3560a8} {B1b2742} {11};
+      #draw TILE 1 32 1 38 {<$w_giftfarbe>  Gift};
+      w_balken {39} {$w_vitals[poison]} {$w_vitals[maxpoison]} {B4d8a3a} {B1f2e1d} {7};
+      #draw TILE 1 46 1 47 { };
+      w_ep_zeichnen {48} {$w_epkurz}
+    };
+    #else
+    {
+      #variable {w_text} {LP $w_vitals[hp] MP $w_vitals[sp] Gift $w_vitals[poison] $w_epkurz};
+      #if {$w_breite < 60}
+      {
+        #variable {w_text} {LP $w_vitals[hp]/$w_vitals[maxhp] MP $w_vitals[sp]/$w_vitals[maxsp] Gift $w_vitals[poison] $w_epstufe}
+      };
+      #format {w_text} {%.${w_breite}s} {$w_text};
+      #draw TILE 1 1 1 -1 {<Fd9d3c3>$w_text}
+    }
+  };
+  #else
+  {
+    w_werte_platzhalter
+  }
+}
+
+#ALIAS {w_titel}
+{
+  #draw {<F4a4335>} LINE %1 -$w_rechts %1 -1;
+  #draw TILE %1 -$w_rechts %1 -$w_rechts {<F4a4335>%3};
+  #format {w_laenge} {%L} {%2};
+  #math {w_ende} {$w_breite - 38 + $w_laenge};
+  #math {w_anfang} {$w_breite - 37};
+  #draw TILE %1 $w_anfang %1 $w_ende {<Fd8b365>%2}
+}
+
+#ALIAS {w_ebenen_zeile}
+{
+  #format {w_umbruch} {%w} {{$w_roh}{39}};
+  #list {w_umbruch} {size} {w_anzahl};
+  #loop {1} {$w_anzahl} {w_i}
+  {
+    #math {w_n} {$w_n + 1};
+    #variable {w_z[$w_n]} {$w_umbruch[$w_i]};
+    #variable {w_k[$w_n]} {$w_kopfzeile};
+    #math {w_weg} {$w_n - 300};
+    #if {$w_weg >= $w_alt}
+    {
+      #unvariable {w_z[$w_weg]};
+      #unvariable {w_k[$w_weg]};
+      #math {w_alt} {$w_weg + 1}
+    }
+  }
+}
+
+#ALIAS {w_ebenen_zeichnen}
+{
+  #if {$w_ebzeile > 0}
+  {
+    #math {w_reihen} {$w_unten - $w_ebzeile};
+    #if {$w_sicht > 0}
+    {
+      #math {w_erste} {$w_alt + $w_reihen - 1};
+      #if {$w_sicht < $w_erste}
+      {
+        #variable {w_sicht} {$w_erste}
+      };
+      #if {$w_sicht >= $w_n}
+      {
+        #variable {w_sicht} {0}
+      }
+    };
+    #variable {w_letztezeile} {$w_n};
+    #if {$w_sicht > 0}
+    {
+      #variable {w_letztezeile} {$w_sicht}
+    };
+    #math {w_start} {$w_letztezeile - $w_reihen + 1};
+    #loop {1} {$w_reihen} {w_i}
+    {
+      #math {w_reihe} {$w_ebzeile + $w_i};
+      #math {w_quelle} {$w_start + $w_i - 1};
+      #if {$w_quelle < $w_alt}
+      {
+        #draw TILE $w_reihe -39 $w_reihe -1 { }
+      };
+      #else
+      {
+        #draw TILE $w_reihe -39 $w_reihe -1 {$w_z[$w_quelle]}
+      }
+    };
+    #if {$w_n < $w_alt}
+    {
+      #math {w_reihe} {$w_ebzeile + 1};
+      #draw TILE $w_reihe -39 $w_reihe -1 {<F5d6470>Hier erscheinen Meldungen der Ebenen}
+    };
+    #if {$w_start >= $w_alt}
+    {
+      #math {w_reihe} {$w_ebzeile + 1};
+      #draw TILE $w_reihe -39 $w_reihe -1 {$w_k[$w_start]}
+    };
+    #if {$w_sicht > 0}
+    {
+      #math {w_mehr} {$w_n - $w_sicht + 1};
+      #draw TILE $w_unten -39 $w_unten -1 {<Fd8b365>▼ $w_mehr neuere Zeilen (Klick: ans Ende)}
+    }
+  }
+}
+
+#ALIAS {w_ebenen_blaettern}
+{
+  #if {$w_sicht == 0}
+  {
+    #variable {w_sicht} {$w_n}
+  };
+  #math {w_sicht} {$w_sicht %1};
+  w_ebenen_zeichnen
+}
+
+#ALIAS {w_im_ebenenfeld}
+{
+  #variable {w_drin} {0};
+  #if {$w_ebzeile > 0}
+  {
+    #math {w_spalte} {$w_breite - $w_rechts + 1};
+    #if {%1 >= $w_ebzeile && %1 <= $w_unten && %2 >= $w_spalte}
+    {
+      #variable {w_drin} {1}
+    }
+  }
+}
+
+#ALIAS {w_karte_platzhalter}
+{
+  #if {$w_kzeilen > 0 && $w_rechts > 0}
+  {
+    #math {w_ende} {$w_kzeilen + 2};
+    #loop {3} {$w_ende} {w_reihe}
+    {
+      #draw TILE $w_reihe -39 $w_reihe -1 { }
+    };
+    #math {w_reihe} {$w_kzeilen / 2 + 3};
+    #draw TILE $w_reihe -39 $w_reihe -1 {<F5d6470>Die Karte erscheint nach dem Einloggen}
+  }
+}
+
+#ALIAS {w_karte_zeichnen}
+{
+  #if {$w_kzeilen > 0}
+  {
+    #variable {w_rahmen} {0};
+    #regexp {$w_karte[zeilen][1]} {^+-}
+    {
+      #variable {w_rahmen} {1}
+    };
+    #variable {w_links} {-39};
+    #variable {w_rand2} {-1};
+    #if {$w_rechts == 0}
+    {
+      #variable {w_links} {3};
+      #variable {w_rand2} {41}
+    };
+    #if {$w_rechts == 0 && $w_breite < 60}
+    {
+      #math {w_links} {($w_breite - 39) / 2 + 1};
+      #math {w_rand2} {$w_links + 38}
+    };
+    #loop {1} {$w_kzeilen} {w_i}
+    {
+      #math {w_reihe} {$w_i + 2};
+      #math {w_quelle} {$w_i};
+      #if {$w_rahmen == 1}
+      {
+        #math {w_quelle} {$w_i + 1};
+        #if {$w_kzeilen == 11}
+        {
+          #math {w_quelle} {$w_i + 5}
+        };
+        #if {$w_kzeilen == 7}
+        {
+          #math {w_quelle} {$w_i + 7}
+        }
+      };
+      #regexp {$w_karte[zeilen][$w_quelle]} {^| %* |$}
+      {
+        #draw TILE $w_reihe $w_links $w_reihe $w_rand2 {&1}
+      }
+      {
+        #draw TILE $w_reihe $w_links $w_reihe $w_rand2 {$w_karte[zeilen][$w_quelle]}
+      }
+    }
+  }
+}
+
+#ALIAS {w_aufteilen}
+{
+  #screen {get} {cols} {w_breite};
+  #screen {get} {rows} {w_hoehe};
+  #variable {w_rechts} {0};
+  #variable {w_kzeilen} {0};
+  #variable {w_oben} {2};
+  #variable {w_ebzeile} {0};
+  #math {w_unten} {$w_hoehe - 2};
+  #variable {w_zeigen} {0};
+  #if {"$w_karte[an]" == "1"}
+  {
+    #variable {w_zeigen} {1}
+  };
+  #if {$w_vorab == 1 && $w_breite >= 118}
+  {
+    #variable {w_zeigen} {1}
+  };
+  #if {$w_vorab == 1 && $w_breite >= 100 && $w_hoehe < 40}
+  {
+    #variable {w_zeigen} {1}
+  };
+  #if {$w_kartean == 0}
+  {
+    #variable {w_zeigen} {0}
+  };
+  #if {$w_zeigen == 1}
+  {
+    #if {$w_breite >= 118 || ($w_breite >= 100 && $w_hoehe < 40)}
+    {
+      #if {$w_hoehe >= 16}
+      {
+        #variable {w_rechts} {40};
+        #if {$w_breite >= 120}
+        {
+          #variable {w_rechts} {42}
+        };
+        #variable {w_kzeilen} {11};
+        #if {$w_hoehe >= 28}
+        {
+          #variable {w_kzeilen} {19}
+        };
+        #if {$w_hoehe >= 18}
+        {
+          #math {w_ebzeile} {$w_kzeilen + 3}
+        }
+      }
+    };
+    #elseif {$w_breite >= 40 && $w_breite < 60}
+    {
+      #if {$w_hoehe >= 18}
+      {
+        #variable {w_kzeilen} {7};
+        #if {$w_hoehe >= 26}
+        {
+          #variable {w_kzeilen} {11}
+        };
+        #math {w_oben} {$w_kzeilen + 3}
+      }
+    };
+    #elseif {$w_breite >= 60 && $w_hoehe >= 28}
+    {
+      #variable {w_kzeilen} {11};
+      #if {$w_hoehe >= 40}
+      {
+        #variable {w_kzeilen} {19}
+      };
+      #math {w_oben} {$w_kzeilen + 2}
+    }
+  };
+  #variable {w_schmal} {0};
+  #if {$w_breite >= 40 && $w_breite < 60}
+  {
+    #variable {w_schmal} {1}
+  };
+  #variable {w_neu} {$w_rechts/$w_oben/$w_ebzeile};
+  #if {"$w_neu" != "$w_ansicht"}
+  {
+    #variable {w_ansicht} {$w_neu};
+    #split $w_oben 1 0 $w_rechts;
+    #buffer {end};
+    w_alles_zeichnen;
+    #if {"$w_karte[an]" == "1" && $w_kartean == 1 && $w_kzeilen == 0 && $w_gemeldet == 0 && $w_schmal == 0}
+    {
+      #variable {w_gemeldet} {1};
+      #showme {Karte: Das Fenster ist mit $w_breite Spalten und $w_hoehe Zeilen zu klein.}
+    }
+  }
+}
+
+#ALIAS {w_alles_zeichnen}
+{
+  #draw TILE 1 1 1 -1 { };
+  #draw {<F4a4335>} LINE 2 1 2 -1;
+  #if {$w_schmal == 1 && $w_kzeilen > 0}
+  {
+    #loop {3} {$w_oben} {w_reihe}
+    {
+      #draw TILE $w_reihe 1 $w_reihe -1 { }
+    };
+    #draw {<F4a4335>} LINE $w_oben 1 $w_oben -1
+  };
+  #if {$w_rechts > 0}
+  {
+    #draw {<F4a4335>} LINE 3 -$w_rechts $w_unten -$w_rechts;
+    w_titel {2} { Karte } {┬};
+    #if {$w_ebzeile > 0}
+    {
+      w_titel {$w_ebzeile} { Ebenen } {├}
+    }
+  };
+  w_werte_zeichnen;
+  #if {$w_vorab == 1}
+  {
+    w_karte_platzhalter
+  };
+  #else
+  {
+    w_karte_zeichnen
+  };
+  w_ebenen_zeichnen
+}
+
+#ALIAS {w_vorab_beenden}
+{
+  #if {$w_vorab == 1}
+  {
+    #variable {w_vorab} {0};
+    w_aufteilen
+  }
+}
+
+#ALIAS {w_karte_schalten}
+{
+  #if {$w_kartean == 1 && $w_kzeilen > 0}
+  {
+    #variable {w_kartean} {0}
+  };
+  #else
+  {
+    #variable {w_kartean} {1}
+  };
+  w_aufteilen;
+  #if {"$w_karte[an]" != "1"}
+  {
+    #showme {Karte: Sie erscheint nach dem Einloggen. Ist sie dann nicht da, hilft: webkarte an}
+  }
+}
+
+#MACRO {\e[25~} {w_karte_schalten}
+
+#ALIAS {w_modus_melden}
+{
+  #if {"%1" != "$w_modus"}
+  {
+    #variable {w_modus} {%1};
+    #screen {set} {title} {el:%1}
+  }
+}
+
+#ALIAS {w_fragen}
+{
+  #if {$w_werte == 1}
+  {
+    #send {\xFF\xFA\xC9EL.eingabe\xFF\xF0\}
+  }
+}
+
+#ALIAS {w_nachfragen}
+{
+  #if {$w_werte == 1}
+  {
+    #delay {w_frage_bald} {w_fragen} {0.3};
+    #delay {w_frage_spaeter} {w_fragen} {1.5}
+  }
+}
+
+#ALIAS {w_knopf}
+{
+  #buffer {end};
+  #if {$w_werte == 1}
+  {
+    #send {%1};
+    w_nachfragen
+  };
+  #else
+  {
+    #showme {Die Knöpfe gehen erst nach dem Einloggen.}
+  }
+}
+
+#ALIAS {w_knopf_weiter}
+{
+  #buffer {end};
+  #send {};
+  w_nachfragen
+}
+
+#ALIAS {w_knopf_abbrechen}
+{
+  #variable {w_text} {$w_eingabe[abbruch]};
+  #if {"$w_text" == ""}
+  {
+    #variable {w_text} {q}
+  };
+  w_knopf {$w_text}
+}
+
+#ALIAS {w_knopf_fertig}
+{
+  #if {"$w_eingabe[art]" == "editor"}
+  {
+    #variable {w_text} {$w_eingabe[fertig]};
+    #if {"$w_text" == ""}
+    {
+      #variable {w_text} {**}
+    };
+    w_knopf {$w_text}
+  }
+}
+
+#ALIAS {w_knopf_verwerfen}
+{
+  #if {"$w_eingabe[art]" == "editor"}
+  {
+    w_knopf_abbrechen
+  }
+}
+
+#MACRO {\e[71~} {w_knopf {info}}
+#MACRO {\e[72~} {w_knopf {schau}}
+#MACRO {\e[73~} {w_knopf {ausgaenge}}
+#MACRO {\e[74~} {w_knopf {inv}}
+#MACRO {\e[75~} {w_knopf {kwer}}
+#MACRO {\e[76~} {w_knopf {nn}}
+#MACRO {\e[77~} {w_knopf {wasnun}}
+#MACRO {\e[78~} {w_knopf {hilfe}}
+#MACRO {\e[79~} {w_knopf_weiter}
+#MACRO {\e[80~} {w_knopf_abbrechen}
+#MACRO {\e[81~} {w_knopf_fertig}
+#MACRO {\e[82~} {w_knopf_verwerfen}
+
+#EVENT {RECEIVED INPUT}
+{
+  w_nachfragen
+}
+
+#EVENT {IAC SB GMCP EL.eingabe IAC SE}
+{
+  #variable {w_eingabe} {%0};
+  #if {"$w_eingabe[art]" == "more"}
+  {
+    w_modus_melden {more}
+  };
+  #elseif {"$w_eingabe[art]" == "editor"}
+  {
+    w_modus_melden {editor}
+  };
+  #else
+  {
+    w_modus_melden {normal}
+  }
+}
+
+#EVENT {SESSION CONNECTED}
+{
+  #variable {w_da} {1};
+  #screen {set} {title} {el:normal};
+  w_aufteilen
+}
+
+#EVENT {SESSION DISCONNECTED}
+{
+  #variable {w_vorab} {1};
+  #variable {w_werte} {0};
+  #variable {w_epda} {0};
+  #variable {w_eingabe} {{art}{normal}};
+  w_modus_melden {normal};
+  w_alles_zeichnen
+}
+
+#EVENT {PRESSED LINK SEND MOUSE BUTTON ONE}
+{
+  #buffer {end};
+  #send {%4};
+  w_nachfragen
+}
+
+#EVENT {SCROLLED MOUSE WHEEL UP}
+{
+  w_im_ebenenfeld {%0} {%1};
+  #if {$w_drin == 1}
+  {
+    w_ebenen_blaettern {- 3}
+  };
+  #else
+  {
+    #buffer up 3
+  }
+}
+
+#EVENT {SCROLLED MOUSE WHEEL DOWN}
+{
+  w_im_ebenenfeld {%0} {%1};
+  #if {$w_drin == 1}
+  {
+    #if {$w_sicht > 0}
+    {
+      w_ebenen_blaettern {+ 3}
+    }
+  };
+  #else
+  {
+    #buffer down 3
+  }
+}
+
+#EVENT {PRESSED MOUSE BUTTON ONE}
+{
+  w_im_ebenenfeld {%0} {%1};
+  #if {$w_drin == 1 && $w_sicht > 0 && %0 == $w_unten}
+  {
+    #variable {w_sicht} {0};
+    w_ebenen_zeichnen
+  }
+}
+
+#EVENT {SCREEN RESIZE}
+{
+  #if {$w_da == 1}
+  {
+    #buffer {end};
+    w_aufteilen;
+    w_alles_zeichnen
+  }
+}
+
+#EVENT {IAC WILL GMCP}
+{
+  #send {\xFF\xFD\xC9\}
+}
+
+#EVENT {IAC SB GMCP EL.karte IAC SE}
+{
+  #variable {w_karte} {%0};
+  #variable {w_vorab} {0};
+  #variable {w_da} {1};
+  w_aufteilen;
+  w_karte_zeichnen
+}
+
+#EVENT {IAC SB GMCP EL.ebene IAC SE}
+{
+  #variable {w_m} {%0};
+  #variable {w_farbe} {168};
+  #if {"$w_m[farbe]" != ""}
+  {
+    #variable {w_farbe} {$w_m[farbe]}
+  };
+  #if {"$w_m[nur]" == "1" && $w_ebzeile == 0}
+  {
+    #showme {<$w_farbe>$w_m[name]<088><Fffffff> $w_m[wer]<Fd9d3c3> $w_m[text]}
+  };
+  #format {w_datum} {%t} {%d.%m.%Y};
+  #variable {w_kopf} {$w_m[name] ($w_datum)};
+  #if {"$w_kopf" != "$w_letzte"}
+  {
+    #variable {w_letzte} {$w_kopf};
+    #variable {w_letzter} {};
+    #variable {w_kopfzeile} {<$w_farbe>$w_kopf<088>};
+    #variable {w_roh} {$w_kopfzeile};
+    w_ebenen_zeile
+  };
+  #if {"$w_m[wer]" != "$w_letzter"}
+  {
+    #variable {w_letzter} {$w_m[wer]};
+    #variable {w_roh} {<Fffffff>$w_m[wer]<Fd9d3c3> $w_m[text]}
+  };
+  #else
+  {
+    #variable {w_roh} {<Fd9d3c3>  $w_m[text]}
+  };
+  w_ebenen_zeile;
+  w_ebenen_zeichnen
+}
+
+#EVENT {IAC SB GMCP Char.Vitals IAC SE}
+{
+  #variable {w_vitals} {%0};
+  #variable {w_werte} {1};
+  #variable {w_da} {1};
+  #if {$w_vorab == 1}
+  {
+    #delay {w_vorab_warten} {w_vorab_beenden} {3}
+  };
+  w_werte_zeichnen
+}
+
+#EVENT {IAC SB GMCP EL.char.exp IAC SE}
+{
+  #variable {w_erf} {%0};
+  #variable {w_epda} {1};
+  w_werte_zeichnen
+}
+
+#prompt {[%*] %* (%*) > } {} {-2}
+
+#NOP ----- Ab hier nur in efferdland.tin, nicht im Webclient (eigen.tin) -----
+
+#NOP Im Webclient steuert der Fenstertitel die Knöpfe, hier gibt es keine.
+#ALIAS {w_modus_melden}
+{
+  #variable {w_modus} {%1}
+}
+
+#EVENT {SESSION CONNECTED}
+{
+  #variable {w_da} {1};
+  w_aufteilen;
+  #showme {<Fd8b365>Efferdland-Skript $el_version: F1 bis F11 sind belegt (elhilfe), elupdate holt die neue Fassung.}
+}
+
+#ALIAS {elhilfe}
+{
+  #showme {<Fd8b365>F1 info, F2 schau, F3 ausgaenge, F4 inv, F5 kwer, F6 nn, F7 wasnun, F8 hilfe};
+  #showme {<Fd8b365>F9 weiter beim Blättern, im Editor abschicken};
+  #showme {<Fd8b365>F10 abbrechen, im Editor verwerfen};
+  #showme {<Fd8b365>F11 Karte ein und aus};
+  #showme {<Fd8b365>elverbinden: verbinden mit TLS, eltelnet: verbinden ohne TLS};
+  #showme {<Fd8b365>elupdate: neue Fassung dieses Skripts holen (jetzt $el_version)}
+}
+
+#ALIAS {el_taste_weiter}
+{
+  #if {"$w_eingabe[art]" == "editor"}
+  {
+    w_knopf_fertig
+  };
+  #else
+  {
+    w_knopf_weiter
+  }
+}
+
+#NOP F1 bis F4 schicken je nach Terminal verschiedene Zeichen.
+#MACRO {\eOP} {w_knopf {info}}
+#MACRO {\eOQ} {w_knopf {schau}}
+#MACRO {\eOR} {w_knopf {ausgaenge}}
+#MACRO {\eOS} {w_knopf {inv}}
+#MACRO {\e[11~} {w_knopf {info}}
+#MACRO {\e[12~} {w_knopf {schau}}
+#MACRO {\e[13~} {w_knopf {ausgaenge}}
+#MACRO {\e[14~} {w_knopf {inv}}
+#MACRO {\e[15~} {w_knopf {kwer}}
+#MACRO {\e[17~} {w_knopf {nn}}
+#MACRO {\e[18~} {w_knopf {wasnun}}
+#MACRO {\e[19~} {w_knopf {hilfe}}
+#MACRO {\e[20~} {el_taste_weiter}
+#MACRO {\e[21~} {w_knopf_abbrechen}
+#MACRO {\e[23~} {w_karte_schalten}
+
+#ALIAS {elverbinden}
+{
+  #ssl {Efferdland} {efferdland.de} {31416}
+}
+
+#ALIAS {eltelnet}
+{
+  #session {Efferdland} {efferdland.de} {31415}
+}
+
+#NOP Der Shell-Aufruf ist fester Text. Nie Variablen oder Text aus dem Spiel einsetzen.
+#NOP Die alte Datei wird erst ersetzt, wenn die neue vollständig da ist.
+#ALIAS {elupdate}
+{
+  #showme {<Fd8b365>Suche nach einer neuen Fassung ...};
+  #script {el_ergebnis}
+  {
+    cd ~ || exit 1;
+    rm -f efferdland.tin.neu;
+    if ! command -v curl >/dev/null 2>&1; then
+      echo ohnecurl;
+    elif ! curl --proto =https --tlsv1.2 -fsS --max-time 20 --max-filesize 500000
+      -o efferdland.tin.neu
+      https://raw.githubusercontent.com/Efferdland/EL_clients/main/tintin/efferdland.tin
+      2>/dev/null; then
+      echo netz;
+    elif ! head -n 1 efferdland.tin.neu | grep -qxF "#NOP efferdland.tin Anfang"
+      || ! tail -n 1 efferdland.tin.neu | grep -qxF "#NOP efferdland.tin Ende"; then
+      echo kaputt;
+    elif cmp -s efferdland.tin efferdland.tin.neu; then
+      echo gleich;
+    elif test -f efferdland.tin && ! cp -p efferdland.tin efferdland.tin.alt; then
+      echo schreiben;
+    elif mv -f efferdland.tin.neu efferdland.tin; then
+      echo neu;
+      echo ~/efferdland.tin;
+    else
+      echo schreiben;
+    fi 2>/dev/null;
+    rm -f efferdland.tin.neu
+  };
+  #if {"$el_ergebnis[1]" == "neu"}
+  {
+    el_neu_laden
+  };
+  #elseif {"$el_ergebnis[1]" == "gleich"}
+  {
+    #showme {<Fd8b365>~/efferdland.tin ist schon die neueste Fassung.}
+  };
+  #elseif {"$el_ergebnis[1]" == "ohnecurl"}
+  {
+    #showme {<Fd8b365>Dafür wird das Programm curl gebraucht, es ist nicht installiert.}
+  };
+  #elseif {"$el_ergebnis[1]" == "netz"}
+  {
+    #showme {<Fd8b365>Das Herunterladen hat nicht geklappt. Es bleibt alles, wie es ist.}
+  };
+  #elseif {"$el_ergebnis[1]" == "kaputt"}
+  {
+    #showme {<Fd8b365>Die geladene Datei ist unvollständig. Es bleibt alles, wie es ist.}
+  };
+  #else
+  {
+    #showme {<Fd8b365>~/efferdland.tin ließ sich nicht schreiben.}
+  }
+}
+
+#NOP Das Lesen setzt die Variablen zurück, daher vorher merken. Auch gts
+#NOP bekommt die neue Fassung, denn davon erbt die nächste Verbindung.
+#ALIAS {el_neu_laden}
+{
+  #variable {el_liste} {da;vorab;kartean;letzte;letzter;n;alt;gemeldet;werte;epda;karte;eingabe;modus};
+  #foreach {$el_liste} {el_i}
+  {
+    #variable {el_m_$el_i} {${w_$el_i}}
+  };
+  #gts {#read {$el_ergebnis[2]}};
+  #read {$el_ergebnis[2]};
+  #foreach {$el_liste} {el_i}
+  {
+    #variable {w_$el_i} {${el_m_$el_i}}
+  };
+  #if {$w_da == 1}
+  {
+    w_aufteilen
+  };
+  #showme {<Fd8b365>Fassung $el_version ist geladen. Die vorige liegt in ~/efferdland.tin.alt.}
+}
+
+#NOP Nur beim ersten Laden verbinden, nicht nach elupdate.
+#IF {"$el_geladen" != "1"}
+{
+  #variable {el_geladen} {1};
+  elverbinden
+}
+
+#NOP efferdland.tin Ende
